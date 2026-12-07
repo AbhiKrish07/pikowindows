@@ -196,7 +196,7 @@ function widgetHTML(id: IslandWidgetId): string {
     case "clock": { const d = new Date(); return `<div class="clock-w"><div class="big" data-clock>${fmtTime(d)}</div><div class="d">${d.toLocaleDateString([], { weekday: "long" })}</div><div class="m">${d.toLocaleDateString([], { day: "numeric", month: "long" })}</div></div>`; }
     case "files": return listHTML("Files", store.items.filter((i) => i.kind === "file"), "Drop a file here");
     case "recent": return listHTML("Recent", store.items.filter((i) => i.kind !== "file"), "Nothing yet");
-    case "apps": return `<h4>Your busiest apps</h4>${meters ? usageApps(meters.readings, new Set(meters.visible), 4).map((a) => `<div class="appu"><span class="n">${esc(a.name)}</span><span class="v">${a.cpu.toFixed(0)}% · ${a.megabytes >= 1024 ? (a.megabytes / 1024).toFixed(1) + " GB" : a.megabytes.toFixed(0) + " MB"}</span></div>`).join("") : `<div class="small dim">Measuring…</div>`}`;
+    case "apps": return `<h4>Your busiest apps</h4>${meters && meters.error ? `<div class="small dim">${esc(meters.error)}</div>` : meters ? usageApps(meters.readings, meters.visible?.length ? new Set(meters.visible) : undefined, 4).map((a) => `<div class="appu"><span class="n">${esc(a.name)}</span><span class="v">${a.cpu.toFixed(0)}% · ${a.megabytes >= 1024 ? (a.megabytes / 1024).toFixed(1) + " GB" : a.megabytes.toFixed(0) + " MB"}</span></div>`).join("") : `<div class="small dim">Measuring…</div>`}`;
     case "system": { const M = (l: string, v: number | null) => v === null ? "" : `<div class="meter"><span class="lab">${l}</span><span class="barx"><i style="width:${Math.min(100, v)}%"></i></span><span class="pct">${Math.round(v)}%</span></div>`;
       return `<h4>System</h4>${meters ? M("CPU", meters.cpu) + M("Memory", meters.memory) + M("Disk", meters.disk) + M(meters.charging ? "Charging" : "Battery", meters.battery ?? null) : `<div class="small dim">Measuring…</div>`}`; }
     case "bluetooth": return `<h4>Bluetooth</h4>${btList.length ? btList.slice(0, 5).map((d) => `<div class="bt ${d.connected ? "on" : ""}" data-act="bt:${esc(d.id)}" title="${d.connected ? "Connected" : "Not connected. Click to open Bluetooth settings"}"><span class="dot"></span><span class="n">${esc(d.name)}</span><span class="b">${esc(d.battery.join(" · "))}</span></div>`).join("") : `<div class="small dim">${meters === null && btList === null ? "Looking…" : "No paired devices found."}</div>`}`;
@@ -246,10 +246,15 @@ function updateLive() {
 
 // ---------- polling widgets that need the system ----------
 let pollers: number[] = [];
+let metersBusy = false;
+async function readMeters() {
+  if (metersBusy) return; metersBusy = true;
+  try { meters = (await invoke("meters")) ?? { error: "Could not read the system." }; } catch (e) { meters = { error: String(e) }; } finally { metersBusy = false; }
+}
 function startPolling() {
   stopPolling();
   const tickers: [IslandWidgetId, () => Promise<void>, number][] = [
-    ["apps", async () => { meters = await invoke("meters"); }, 3000], ["system", async () => { meters = await invoke("meters"); }, 3000],
+    ["apps", readMeters, 3000], ["system", readMeters, 3000],
     ["bluetooth", async () => { btList = (await invoke<any[]>("bluetooth_list")) ?? []; }, 30000],
     ["sound", async () => { mixList = (await invoke<any[]>("mixer_list")) ?? []; }, 1000],
   ];

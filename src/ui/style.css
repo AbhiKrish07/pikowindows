@@ -155,3 +155,16 @@ textarea, input { caret-color: currentColor; } :focus-visible { outline: none; }
 body.sheet textarea, body.sheet input:not([type]) { background: transparent; border: 0; outline: 0; }
 #q.pill { border: 0; background: color-mix(in srgb, var(--ink) 6%, transparent); font-weight: 400; }
 .menu div, .menu-pop div { transition: background .12s; }
+
+/* Peek, measured to the Mac layout: rows have fixed heights so fonts cannot push them out of line */
+.peek { height: 132px; padding: 14px 22px 18px; box-sizing: border-box; align-items: center; }
+.peek .info { gap: 4px; height: 100px; justify-content: center; }
+.peek .title { line-height: 20px; height: 20px; }
+.peek .sub { line-height: 16px; height: 16px; font-size: 13px; }
+.peek .scrub .times, .music-w .scrub .times { line-height: 12px; height: 12px; }
+.peek .row { height: 26px; }
+.peek .transport .icon { min-width: 26px; min-height: 26px; }
+.closed-row { height: 28px; line-height: 1; }
+.closed-row .cover { width: 22px !important; height: 22px !important; border-radius: 5px !important; box-shadow: none; }
+.title, .sub, h4 { margin: 0; }
+html, body { width: 100%; }

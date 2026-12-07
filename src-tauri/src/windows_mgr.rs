@@ -79,7 +79,7 @@ fn pet(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 fn ensure<R: Runtime>(app: &AppHandle<R>, label: &str) -> Option<WebviewWindow<R>> { app.get_webview_window(label) }
 
 #[tauri::command]
-pub fn open_window(app: AppHandle, kind: String, saver: Option<bool>, note: Option<String>, prefill: Option<String>, adding: Option<String>) -> Result<(), String> {
+pub async fn open_window(app: AppHandle, kind: String, saver: Option<bool>, note: Option<String>, prefill: Option<String>, adding: Option<String>) -> Result<(), String> {
     let mut q: Vec<String> = vec![];
     let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
     if saver.unwrap_or(false) { q.push("saver=1".into()); }
@@ -151,7 +151,7 @@ fn closed(app: &AppHandle, label: &str) {
     }
 }
 
-#[tauri::command] pub fn close_window(app: AppHandle, kind: String) { if let Some(w) = ensure(&app, &kind) { let _ = w.destroy(); } }
+#[tauri::command] pub async fn close_window(app: AppHandle, kind: String) { if let Some(w) = ensure(&app, &kind) { let _ = w.destroy(); } }
 
 /// Escape closes capture and the sticky note even when another app has the keyboard.
 pub fn escape(app: &AppHandle) {
@@ -159,7 +159,7 @@ pub fn escape(app: &AppHandle) {
 }
 
 #[tauri::command]
-pub fn island_resize(app: AppHandle, width: f64, height: f64, activatable: bool, gap: f64) {
+pub async fn island_resize(app: AppHandle, width: f64, height: f64, activatable: bool, gap: f64) {
     let Some(w) = ensure(&app, "island") else { return };
     let (x, y, mw, _, _) = monitor_rect(&app);
     let _ = w.set_size(LogicalSize::new(width, height));
@@ -170,7 +170,7 @@ pub fn island_resize(app: AppHandle, width: f64, height: f64, activatable: bool,
 
 static BUBBLE_GEN: AtomicU64 = AtomicU64::new(0);
 #[tauri::command]
-pub fn bubble_show(app: AppHandle, text: String, seconds: f64) {
+pub async fn bubble_show(app: AppHandle, text: String, seconds: f64) {
     let (Some(b), Some(p)) = (ensure(&app, "bubble"), ensure(&app, "pet")) else { return };
     if !p.is_visible().unwrap_or(false) { return; }
     if let (Ok(pos), Ok(size), Ok(bs)) = (p.outer_position(), p.outer_size(), b.outer_size()) {
@@ -201,7 +201,7 @@ fn save_pet(app: &AppHandle) {
     let _ = crate::data::settings_write(v.to_string());
 }
 /// Dropped near the taskbar, Wisp sits on it.
-#[tauri::command] pub fn pet_dropped(app: AppHandle) {
+#[tauri::command] pub async fn pet_dropped(app: AppHandle) {
     if let (Some(p), Some((_, _, _, bottom))) = (ensure(&app, "pet"), crate::platform::work_area()) {
         if let (Ok(pos), Ok(size)) = (p.outer_position(), p.outer_size()) {
             let foot = pos.y + size.height as i32;
@@ -210,14 +210,14 @@ fn save_pet(app: &AppHandle) {
     }
     save_pet(&app);
 }
-#[tauri::command] pub fn pet_sit(app: AppHandle) {
+#[tauri::command] pub async fn pet_sit(app: AppHandle) {
     if let (Some(p), Some((_, _, right, bottom))) = (ensure(&app, "pet"), crate::platform::work_area()) {
         if let Ok(size) = p.outer_size() { let _ = p.show(); let _ = p.set_position(PhysicalPosition::new(right - size.width as i32 - 120, bottom - size.height as i32 + 8)); }
     }
     save_pet(&app);
 }
 
-#[tauri::command] pub fn apply_visibility(app: AppHandle, pet: bool, island: bool) {
+#[tauri::command] pub async fn apply_visibility(app: AppHandle, pet: bool, island: bool) {
     if let Some(w) = ensure(&app, "pet") { let _ = if pet { w.show() } else { w.hide() }; }
     if !pet { if let Some(b) = ensure(&app, "bubble") { let _ = b.hide(); } }
     let saving = ensure(&app, "ambient").map(|a| a.is_always_on_top().unwrap_or(false)).unwrap_or(false);
@@ -255,7 +255,7 @@ fn menu_from(app: &AppHandle, spec: &[Value]) -> tauri::Result<Menu<Wry>> {
     Ok(())
 }
 /// Wisp's right-click menu, the same as the tray's.
-#[tauri::command] pub fn menu_popup(app: AppHandle, state: State<crate::Shared>) -> Result<(), String> {
+#[tauri::command] pub async fn menu_popup(app: AppHandle, state: State<'_, crate::Shared>) -> Result<(), String> {
     let spec = state.menu_spec.lock().unwrap().clone();
     let menu = menu_from(&app, &spec).map_err(|e| e.to_string())?;
     let Some(p) = ensure(&app, "pet") else { return Ok(()) };
