@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Mac vs Windows</title>
+<style>body{margin:0;background:#2b2b2b;color:#eee;font:13px system-ui}h2{margin:24px 16px 6px;font-size:15px}.pair{display:flex;flex-direction:column;gap:8px;padding:0 16px;align-items:flex-start}
+.pair figure{margin:0;display:flex;flex-direction:column;gap:4px}.pair img{display:block;border:1px solid #555}iframe{border:1px solid #555;background:#000;transform-origin:0 0}
+.box{overflow:hidden;border:0}figcaption{color:#aaa}</style></head><body>
+<script>
+// name, page, query, logical width, height, image scale (2 for retina captures)
+const Q = (o) => "set=" + encodeURIComponent(JSON.stringify(o));
+const pairs = [
+  ["island-peek", "island", "mode=peek", 580, 164, 2],
+  ["island-new", "island", "mode=open&" + Q({widgets:["music","today","shortcuts","note","focus"]}), 600, 126, 2],
+  ["island-widgets", "island", "mode=open&" + Q({widgets:["music","apps","system","shortcuts"]}), 600, 154, 2],
+  ["island-bt-sound", "island", "mode=open&" + Q({widgets:["bluetooth","sound"]}), 600, 220, 2],
+  ["island-closed", "island", "", 400, 60, 2],
+  ["island-pill", "island", Q({pillIsland:true}), 400, 60, 2],
+  ...["classic","stars","wall","cinema","cards","bloom","notebook","tide"].map(s => ["lyrics-" + s, "ambient", "t=6&" + Q({lyricStyle:s, edgeLight:true, backdrop:"cover"}), 1200, 750, 1]),
+  ["ambient-cover", "ambient", "t=116&" + Q({lyricStyle:"sleeve"}), 1200, 750, 1],
+  ["capture", "capture", "", 490, 240, 2],
+  ["sticky", "sticky", Q({theme:"daylight"}), 380, 440, 2],
+  ["pocket-doodle", "pocket", Q({theme:"doodle"}), 1000, 695, 1],
+  ["pocket-midnight", "pocket", Q({theme:"midnight"}), 1200, 834, 1],
+  ["pocket-daylight", "pocket", Q({theme:"daylight"}), 1200, 834, 1],
+  ["notes-doodle", "pocket", "note=1&" + Q({theme:"doodle"}), 1000, 695, 1],
+];
+for (const [name, page, q, w, h, sc] of pairs) {
+  const sec = document.createElement("section");
+  sec.innerHTML = `<h2>${name}</h2><div class="pair"><figure><img src="compare/${name}.png" style="width:${w}px" onerror="this.replaceWith('no Mac image')"><figcaption>Mac</figcaption></figure>
+  <figure><div class="box" style="width:${w}px;height:${h}px"><iframe src="index.html?demo=mac&${q}#${page}${q.includes("note=") ? "?note=1" : ""}" width="${w}" height="${h}"></iframe></div><figcaption>Windows</figcaption></figure></div>`;
+  document.body.append(sec);
+}
+</script></body></html>

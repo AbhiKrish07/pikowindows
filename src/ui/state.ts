@@ -28,7 +28,7 @@ export interface Settings {
 export const DEFAULTS: Settings = {
   theme: "doodle", widgets: ["music", "tasks", "today", "shortcuts", "note", "focus"], lyricStyle: "glow", quick: [], islandFont: "rounded",
   backdrop: "live", picturePath: "", edgeLight: true, anyPlayer: true, sounds: "brown", soundVolume: 0.4, lyricOffset: 0,
-  lightStyle: "song", lightCustom: [0xff2d78, 0x00e5ff, 0xffb03a], lightWidth: 8, lightSpeed: 1, lightSpread: 60, lightDance: true, backdropBlur: 0, pillIsland: false,
+  lightStyle: "song", lightCustom: [0xff2d78, 0x00e5ff, 0xffb03a], lightWidth: 6, lightSpeed: 1, lightSpread: 40, lightDance: true, backdropBlur: 0, pillIsland: false,
   islandSkin: "smoke", desktopMotion: false, saverMinutes: 3, saverKeepsScreenOn: false, spotifyArt: true, onlineLyrics: true,
   singAlong: false, showPet: true, showIsland: true, hotKeyName: "Ctrl+Alt+P", lastNote: "", launchAtLogin: false,
 };
@@ -40,6 +40,8 @@ const clientId = Math.random().toString(36).slice(2);
 
 function applySettings(raw: string | null) {
   try { Object.assign(settings, DEFAULTS, raw ? JSON.parse(raw) : {}); } catch { Object.assign(settings, DEFAULTS); }
+  // For side-by-side checks: ?set={...} overrides settings in this window only.
+  try { const o = new URLSearchParams(location.search).get("set"); if (o) Object.assign(settings, JSON.parse(o)); } catch { /* ignore */ }
   settingsListeners.forEach((f) => f());
 }
 export function set<K extends keyof Settings>(key: K, value: Settings[K]) {
@@ -60,7 +62,8 @@ export interface Media {
 export const state = { media: null as Media | null, artwork: null as string | null };
 const mediaListeners = new Set<() => void>();
 export const onMedia = (fn: () => void) => { mediaListeners.add(fn); return () => mediaListeners.delete(fn); };
-export const elapsed = (m: Media | null, at = Date.now()) => !m ? 0 : Math.min(m.duration || Infinity, m.position + (m.playing && m.stamp > 0 ? Math.max(0, (at - m.stamp) / 1000) : 0));
+const frozenAt = (() => { const t = new URLSearchParams(location.search).get("t"); return t === null ? null : Number(t); })();
+export const elapsed = (m: Media | null, at = Date.now()) => frozenAt !== null ? frozenAt : !m ? 0 : Math.min(m.duration || Infinity, m.position + (m.playing && m.stamp > 0 ? Math.max(0, (at - m.stamp) / 1000) : 0));
 function applyMedia(m: Media | null) {
   const changed = (m?.artwork ?? null) !== state.artwork;
   state.media = m;
@@ -171,8 +174,16 @@ if (!inTauri) {
     { id: "2", kind: "memory", text: "Wifi code is 4411", created: Date.now() - 5000 },
   ]));
   mock("store_write", ({ text }) => { demoStore.store = text; });
-  mock("media_get", () => ({ title: "Golden Hour", artist: "Piko Demo", album: "", appId: "Spotify.exe", appName: "Spotify", playing: true, position: 30, duration: 210, stamp: started, artwork: art, canSeek: true }));
-  mock("lyrics_get", () => ({ state: "synced", song: "demo", text: "[00:00.00]Wisp floats over the quiet town\n[00:04.00]Little light, come settle down\n[00:08.00]Every window glows in blue\n[00:12.00]Dreaming songs that float on through\n[00:16.00]Hold the night a little while\n[00:20.00]Carry me a thousand miles\n[00:24.00]Stars are written on your name\n[00:28.00]Nothing ever stays the same\n[00:32.00]Sing it softly, sing it slow\n[00:36.00]Let the morning find its glow" }));
+  const mac = new URLSearchParams(location.search).get("demo") === "mac";
+  const macArt = (() => { const c = document.createElement("canvas"); c.width = c.height = 300; const g = c.getContext("2d")!;
+    const gr = g.createLinearGradient(0, 0, 300, 300); gr.addColorStop(0, "#c8923a"); gr.addColorStop(0.45, "#c0564a"); gr.addColorStop(1, "#7462e0"); g.fillStyle = gr; g.fillRect(0, 0, 300, 300);
+    g.fillStyle = "#f6e6ea"; g.beginPath(); g.arc(150, 150, 60, 0, 7); g.fill(); return c.toDataURL(); })();
+  if (mac) {
+    mock("media_get", () => ({ title: "Sample Track", artist: "Sample Artist", album: "", appId: "Spotify.exe", appName: "Spotify", playing: true, position: 116, duration: 322, stamp: Date.now(), artwork: macArt, canSeek: true }));
+    mock("lyrics_get", () => ({ state: "synced", song: "sample", text: "[00:00.00]this is a made up line\n[00:04.00]sample words that light up as Wisp sings\n[00:09.00]and the next one waits below\n[00:13.00]one more for the preview\n[00:17.00]and then the song goes on" }));
+  }
+  if (!mac) mock("media_get", () => ({ title: "Golden Hour", artist: "Piko Demo", album: "", appId: "Spotify.exe", appName: "Spotify", playing: true, position: 30, duration: 210, stamp: started, artwork: art, canSeek: true }));
+  if (!mac) mock("lyrics_get", () => ({ state: "synced", song: "demo", text: "[00:00.00]Wisp floats over the quiet town\n[00:04.00]Little light, come settle down\n[00:08.00]Every window glows in blue\n[00:12.00]Dreaming songs that float on through\n[00:16.00]Hold the night a little while\n[00:20.00]Carry me a thousand miles\n[00:24.00]Stars are written on your name\n[00:28.00]Nothing ever stays the same\n[00:32.00]Sing it softly, sing it slow\n[00:36.00]Let the morning find its glow" }));
   mock("meters", () => ({ readings: [{ pid: 1, path: "C:\\a\\Browser.exe", cpu: 22, megabytes: 900 }, { pid: 2, path: "C:\\a\\Editor.exe", cpu: 8, megabytes: 400 }, { pid: 3, path: "C:\\a\\Music.exe", cpu: 3, megabytes: 200 }], visible: ["C:\\a\\Browser.exe", "C:\\a\\Editor.exe", "C:\\a\\Music.exe"], cpu: 31, memory: 58, disk: 64, battery: 82, charging: false }));
   mock("bluetooth_list", () => [{ name: "Wisp Buds", address: "aa", id: "aa", kind: "Headphones", connected: true, battery: ["L 80%", "R 78%", "Case 90%"] }, { name: "Desk Keyboard", address: "bb", id: "bb", kind: "Keyboard", connected: false, battery: [] }]);
   mock("mixer_list", () => [{ id: "spotify", name: "Spotify", volume: 0.8, muted: false, level: 0.4 }, { id: "chrome", name: "Chrome", volume: 0.5, muted: false, level: 0.1 }]);

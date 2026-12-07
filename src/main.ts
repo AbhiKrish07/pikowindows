@@ -1,5 +1,7 @@
 import "./ui/style.css";
 import { init, initLyrics, settings } from "./ui/state";
+import { installSprings } from "./ui/motion";
+installSprings();
 
 const kind = location.hash.replace(/^#/, "").split("?")[0] || "controller";
 async function boot() {

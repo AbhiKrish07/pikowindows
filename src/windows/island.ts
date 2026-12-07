@@ -38,7 +38,8 @@ let pinned = false;
 let hoverTimer: number | undefined;
 let focusEnd: number | null = null, focusLeft = 25 * 60;
 let running: string | null = null;
-let meters: any = null, btList: any[] = [], mixList: any[] = [];
+let meters: any = null, btList: any[] = [], mixList: any[] = [], btLoaded = false;
+const btSymbol = (d: any) => { const k = (d.kind + " " + d.name).toLowerCase(); return k.includes("buds") || k.includes("airpods") || k.includes("head") ? SYM.wave : SYM.speaker; };
 let dragSeek: number | null = null;
 let thought = "";
 let taskDraft = "";
@@ -115,7 +116,7 @@ function render() {
   const bottom = pill && mode === "closed" ? TOP / 2 : radius;
   root.style.borderRadius = `${top}px ${top}px ${bottom}px ${bottom}px`;
   root.style.width = s.w + "px"; root.style.height = s.h + "px";
-  root.className = `island ${settings.islandFont === "serif" ? "serif" : settings.islandFont === "mono" ? "mono" : settings.islandFont === "rounded" ? "rounded" : ""} ${mode === "closed" && !pill ? "" : "glassy"}`;
+  root.className = `island ${settings.islandFont === "serif" ? "serif" : settings.islandFont === "mono" ? "mono" : settings.islandFont === "rounded" ? "rounded" : ""} ${mode === "closed" && !pill ? "" : "glassy"} ${mode === "peek" && !pill ? "peeking" : ""}`;
   root.style.setProperty("--glow", state.media ? palette.glow.replace(/[\d.]+\)$/, "0.22)") : "transparent");
   if (document.activeElement && ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName) && mode === "open") { updateLive(); return; }
   let skin = "";
@@ -199,8 +200,8 @@ function widgetHTML(id: IslandWidgetId): string {
     case "apps": return `<h4>Your busiest apps</h4>${meters && meters.error ? `<div class="small dim">${esc(meters.error)}</div>` : meters ? usageApps(meters.readings, meters.visible?.length ? new Set(meters.visible) : undefined, 4).map((a) => `<div class="appu"><img class="aic" data-icon="${esc(a.path)}" alt=""><span class="n">${esc(a.name)}</span><span class="v" style="color:${a.cpu >= 100 ? "#ef7d63" : a.cpu >= 60 ? "#e9a23b" : a.cpu >= 40 ? "#e6c64a" : "#fff"}">${a.cpu < 10 ? a.cpu.toFixed(1) : a.cpu.toFixed(0)}%</span></div>`).join("") : `<div class="small dim">Measuring…</div>`}`;
     case "system": { const M = (l: string, v: number | null) => v === null ? "" : `<div class="meter2"><div class="top"><span>${l}</span><b>${Math.round(v)}%</b></div><div class="bar"><i style="width:${Math.min(100, v)}%;${l !== "CPU" && l !== "Memory" && l !== "Disk" && v < 20 ? "background:#ef7d63" : ""}"></i></div></div>`;
       return `<h4>System</h4>${meters ? M("CPU", meters.cpu) + M("Memory", meters.memory) + M("Disk", meters.disk) + M(meters.charging ? "Charging" : "Battery", meters.battery ?? null) : `<div class="small dim">Measuring…</div>`}`; }
-    case "bluetooth": return `<h4>Bluetooth</h4>${btList.length ? btList.slice(0, 5).map((d) => `<div class="bt ${d.connected ? "on" : ""}" data-act="bt:${esc(d.id)}" title="${d.connected ? "Connected" : "Not connected. Click to open Bluetooth settings"}"><span class="dot"></span><span class="n">${esc(d.name)}</span><span class="b">${esc(d.battery.join(" · "))}</span></div>`).join("") : `<div class="small dim">${meters === null && btList === null ? "Looking…" : "No paired devices found."}</div>`}`;
-    case "sound": return `<h4>App sound</h4>${mixList.length ? mixList.slice(0, 4).map((a) => `<div class="mix"><span class="n" title="${esc(a.name)}">${esc(a.name)}</span><input type="range" min="0" max="100" value="${Math.round(a.volume * 100)}" data-mix="${esc(a.id)}"><span class="v" data-mixv="${esc(a.id)}">${Math.round(a.volume * 100)}</span><span class="m" data-act="mute:${esc(a.id)}" title="Mute"><span style="display:inline-flex;width:13px;height:13px">${a.muted ? SYM.mute : SYM.speaker}</span></span></div>`).join("") : `<div class="small dim">Nothing is making sound.</div>`}`;
+    case "bluetooth": return `<div class="whead"><h4>Bluetooth</h4><button class="icon gear" data-act="bt:settings" aria-label="Bluetooth settings">${ICON.gear}</button></div>${btList.length ? btList.slice(0, 4).map((d) => `<div class="bt2" data-act="bt:${esc(d.id)}" title="${d.connected ? "Connected" : "Not connected. Opens Bluetooth settings"}"><span class="bti ${d.connected ? "on" : ""}">${btSymbol(d)}</span><span class="btt"><b>${esc(d.name)}</b><small>${esc(d.battery.length ? d.battery.join(" · ") : d.connected ? "Connected" : "Not connected")}</small></span></div>`).join("") : `<div class="small dim">${btLoaded ? "No paired devices found." : "Looking…"}</div>`}`;
+    case "sound": return `<div class="whead"><h4>App sound</h4>${mixList.some((a) => a.volume < 1 || a.muted) ? `<button class="reset" data-act="mixreset">Reset</button>` : ""}</div>${mixList.length ? mixList.slice(0, 4).map((a) => `<div class="mix2"><button class="mi ${a.muted || a.volume === 0 ? "off" : ""}" data-act="mute:${esc(a.id)}" title="${esc(a.name)}: mute or restore">${a.path ? `<img data-icon="${esc(a.path)}" alt="">` : `<span class="mono2">${esc(a.name[0] ?? "?")}</span>`}${a.muted || a.volume === 0 ? `<i>${SYM.mute}</i>` : ""}</button><input type="range" min="0" max="100" value="${Math.round((a.muted ? 0 : a.volume) * 100)}" data-mix="${esc(a.id)}" aria-label="${esc(a.name)} volume"><span class="v" data-mixv="${esc(a.id)}">${Math.round((a.muted ? 0 : a.volume) * 100)}</span></div>`).join("") : `<div class="small dim">Nothing is making sound.</div>`}`;
     case "tasks": { const open = openTasks(store.items);
       return `<h4>Tasks</h4>${open.length ? "" : `<div class="small dim">All done. Add one below.</div>`}${open.slice(0, 3).map((t) => `<div class="task"><span class="box" data-act="tick:${t.noteID}:${t.location}" title="Tick" style="display:inline-flex;width:13px;height:13px;margin-top:1px">${SYM.box}</span><div class="tt"><div>${esc(t.text)}</div>${t.due ? `<div class="dt">${dueLabel(t.due)}</div>` : t.detail ? `<div class="dt">${esc(t.detail)}</div>` : ""}</div></div>`).join("")}
       <input class="field" style="margin-top:auto;font-size:11px;padding:6px 8px" data-taskentry placeholder="Add a task… @5pm" value="${esc(taskDraft)}">`; }
@@ -255,7 +256,7 @@ function startPolling() {
   stopPolling();
   const tickers: [IslandWidgetId, () => Promise<void>, number][] = [
     ["apps", readMeters, 3000], ["system", readMeters, 3000],
-    ["bluetooth", async () => { btList = (await invoke<any[]>("bluetooth_list")) ?? []; }, 30000],
+    ["bluetooth", async () => { btList = (await invoke<any[]>("bluetooth_list")) ?? []; btLoaded = true; }, 30000],
     ["sound", async () => { mixList = (await invoke<any[]>("mixer_list")) ?? []; }, 1000],
   ];
   for (const [id, fn, every] of tickers) {
@@ -331,7 +332,8 @@ function onAction(act: string, ev: Event) {
     case "copy": { const it = store.items.find((i) => i.id === arg); if (it) { navigator.clipboard?.writeText(it.text); say("Copied"); } break; }
     case "file": { const it = store.items.find((i) => i.id === arg); if (it?.path) invoke("open_path", { path: it.path }); break; }
     case "bt": invoke("bluetooth_open_settings"); break;
-    case "mute": { const a = mixList.find((x) => x.id === arg); if (a) { a.muted = !a.muted; invoke("mixer_mute", { id: arg, muted: a.muted }); render(); } break; }
+    case "mixreset": for (const a of mixList) { a.volume = 1; a.muted = false; invoke("mixer_set", { id: a.id, volume: 1 }); invoke("mixer_mute", { id: a.id, muted: false }); } render(); break;
+    case "mute": { const a = mixList.find((x) => x.id === arg); if (a) { if (a.volume === 0) { a.volume = 1; invoke("mixer_set", { id: a.id, volume: 1 }); } a.muted = !a.muted && a.volume > 0 ? true : false; invoke("mixer_mute", { id: arg, muted: a.muted }); render(); } break; }
   }
 }
 function layoutAfterEdit() { render(); layout(); }
@@ -440,5 +442,7 @@ export function startIsland() {
   invoke("watch_drops", { target: "island" });
   listen<string[]>("island-files", (paths) => { for (const p of paths) store.add(newItem("file", p.split(/[\\/]/).pop()!, { path: p })); emit("gulp"); setMode("open", "shelf"); });
   apply();
+  const start = new URLSearchParams(location.search).get("mode");
+  if (start === "open" || start === "peek") setTimeout(() => setMode(start as Mode), 50);
 }
 void find; void onShiftReturn;

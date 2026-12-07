@@ -81,7 +81,7 @@ export function startAmbient(kind: "ambient" | "desktop" | "light") {
     if (kind !== "light" && state.media && (lyrics.state === "synced" || settings.lyricStyle === "glow") && settings.lyricStyle !== "sleeve") {
       draw(ctx, { style: settings.lyricStyle, song: lyrics.sheet, time, beat: b, W: innerWidth, H: innerHeight, title: state.media.title, artist: state.media.artist, duration: state.media.duration, art, backdrop: backdropImg, glow: palette.glow, second: palette.second, card: palette.card, playing: state.media.playing, overlay: kind === "desktop" });
     }
-    if (kind !== "desktop" && settings.edgeLight) edgeLight(ctx, innerWidth, innerHeight, now / 1000, lightColours(), settings.lightWidth, settings.lightSpeed, b, settings.lightSpread, settings.lightDance);
+    if (kind !== "desktop" && settings.edgeLight) edgeLight(ctx, innerWidth, innerHeight, now / 1000, lightColours(), settings.lightWidth, settings.lightSpeed, b, settings.lightSpread, settings.lightDance, !!state.media?.playing, settings.pillIsland || !settings.showIsland ? null : { w: 200, h: 28 });
     if (kind === "ambient") updateTimeline(time);
   };
 

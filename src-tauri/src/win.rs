@@ -142,6 +142,17 @@ pub fn battery() -> (Option<f64>, bool) {
     (Some(s.BatteryLifePercent as f64), s.ACLineStatus == 1)
 }
 
+fn exe_path(pid: u32) -> Option<String> {
+    use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut buf = [0u16; 1024]; let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).is_ok();
+        let _ = CloseHandle(h);
+        ok.then(|| String::from_utf16_lossy(&buf[..len as usize]))
+    }
+}
+
 fn exe_name(pid: u32) -> String {
     use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
     unsafe {
@@ -315,7 +326,7 @@ pub fn mixer_list() -> Vec<Value> {
     for (pid, vol, peak, active) in sessions() {
         if !active { continue; }
         let (v, m) = unsafe { (vol.GetMasterVolume().unwrap_or(1.0), vol.GetMute().map(|b| b.as_bool()).unwrap_or(false)) };
-        seen.entry(pid).or_insert_with(|| json!({ "id": pid.to_string(), "name": exe_name(pid), "volume": v, "muted": m, "level": peak }));
+        seen.entry(pid).or_insert_with(|| json!({ "id": pid.to_string(), "name": exe_name(pid), "path": exe_path(pid), "volume": v, "muted": m, "level": peak }));
     }
     let mut list: Vec<Value> = seen.into_values().collect();
     list.sort_by(|a, b| b["level"].as_f64().partial_cmp(&a["level"].as_f64()).unwrap_or(std::cmp::Ordering::Equal));

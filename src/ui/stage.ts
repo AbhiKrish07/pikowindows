@@ -1,6 +1,8 @@
 // The ten lyric styles, drawn on a canvas every frame with the current song time and beat.
 import { Song } from "../core/lyrics";
 import type { LyricStyle } from "./state";
+import { springAt, SPRINGS } from "./motion";
+const sp = (t: number, k: keyof typeof SPRINGS) => springAt(t, SPRINGS[k][0], SPRINGS[k][1]);
 
 export interface Beat { level: number; kick: number }
 export interface Stage {
@@ -61,14 +63,15 @@ function classic(ctx: CanvasRenderingContext2D, st: Stage) {
   if (st.duration > 0) { rrect(ctx, x0, by, side * Math.min(1, time / st.duration), 5, 3); ctx.fillStyle = "#fff"; ctx.fill(); }
   text(ctx, st.title, x0 + side / 2, by + 36, `700 19px ${FONT}`, "#fff", "center"); text(ctx, st.artist, x0 + side / 2, by + 58, `400 15px ${FONT}`, "rgba(255,255,255,.65)", "center");
   const font = `700 ${Math.min(W / 34, 44)}px ${FONT}`, colX = x0 + side + gap, colW = W * 0.44;
-  const since = song.lines[now] ? time - song.lines[now].time : 1, k = ease(since / 0.6);
+  const since = song.lines[now] ? time - song.lines[now].time : 1, k = Math.min(1.2, sp(since, "classic"));
   let y = H * 0.06 + H * 0.19;
   const from = Math.max(0, now - 1), to = Math.min(song.lines.length, now + 4);
   // Lines glide up one place as each verse arrives.
   let offset = 0; const heights: number[] = [];
   for (let i = from; i < to; i++) heights.push(rows(ctx, song.lines[i]?.text ?? "", font, colW).length * Math.min(W / 34, 44) * 1.2 + 26);
   if (now > 0) offset = heights[0] * (1 - k);
-  y = H * 0.5 - (now > 0 ? heights[0] : 0) - heights[now > 0 ? 1 : 0] / 2 + offset + 0.0;
+  // The verse block is top aligned in a box 62% of the screen tall, 6% down from its top, centred.
+  y = H * 0.19 + H * 0.06 + offset;
   for (let i = from; i < to; i++) {
     const op = i === now ? 1 : i < now ? 0.25 : Math.max(0.15, 0.45 - (i - now - 1) * 0.12);
     ctx.globalAlpha = op * (i === to - 1 && now + 4 === i + 1 ? k : 1);
@@ -196,7 +199,7 @@ function drawMiniWisp(ctx: CanvasRenderingContext2D, x: number, y: number, size:
 // ---- Pop-ups: the last verse as a sent message, the current one as a little piece of interface ----
 function cards(ctx: CanvasRenderingContext2D, st: Stage) {
   const { W, H, song, time } = st; const now = song.line(time); if (now === null) return;
-  const k = spring((time - song.lines[now].time) / 0.48);
+  const k = sp(time - song.lines[now].time, "cards");
   if (now > 0) {
     // The previous verse, already sent: a soft bubble, up and to the right.
     const font = `700 ${Math.min(W / 60, 22)}px ${FONT}`; ctx.font = font; const t = song.lines[now - 1].text;
@@ -272,7 +275,7 @@ function wall(ctx: CanvasRenderingContext2D, st: Stage) {
   ctx.fillStyle = "#fff"; for (let k = 0; k < 5; k++) { const bh = 8 + 14 * Math.abs(Math.sin(clock * 3 + k)) * (st.playing ? 1 : 0.3); rrect(ctx, cw - 70 + k * 7, 68 - bh / 2, 4, bh, 2); ctx.fill(); }
   // Verses: the sung line second from the top, gliding up as the song moves on.
   const top = 136, room = ch - top - 20, size = Math.min(46, W / 32), font = `800 ${size}px ${FONT}`, maxW = cw - 68;
-  const since = song.lines[now] ? time - song.lines[now].time : 9, k = spring(since / 0.55);
+  const since = song.lines[now] ? time - song.lines[now].time : 9, k = sp(since, "wall");
   ctx.save(); ctx.beginPath(); ctx.rect(0, top - 6, cw, room + 6); ctx.clip();
   const fade = ctx.createLinearGradient(0, top, 0, top + room);
   let y = top + (1 - Math.min(1, k)) * 60 - (now > 0 ? 0 : 0);
@@ -302,12 +305,26 @@ function cinema(ctx: CanvasRenderingContext2D, st: Stage) {
   ctx.globalCompositeOperation = "multiply"; const lg = ctx.createLinearGradient(0, 0, 0, H); lg.addColorStop(0, gr[0] + "59"); lg.addColorStop(1, gr[1] + "bf"); ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
   ctx.globalCompositeOperation = "screen"; const cx = W * (0.2 + 0.6 * noise(now + 11)), rg = ctx.createRadialGradient(cx, H * 0.25, 0, cx, H * 0.25, W * 0.5); rg.addColorStop(0, gr[0] + Math.round((0.45 + beat.level * 0.25) * 255).toString(16).padStart(2, "0")); rg.addColorStop(1, "#00000000"); ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
   ctx.globalCompositeOperation = "source-over";
+  // The longest word becomes the headline; the rest sit small above and below it (Scenes.swift lettering).
   const words = song.groups[now] ?? []; if (words.length) {
     let star = 0; words.forEach((w, i) => { if (w.text.length > words[star].text.length) star = i; });
     const shown = (a: number, b: number) => words.slice(a, b).map((w) => (time >= w.time ? w.text : "")).join(" ").trim();
-    text(ctx, shown(0, star), W / 2, H * 0.4, `italic 600 ${W / 38}px ${SERIF}`, "#fff", "center", "middle");
-    const big = Math.min(W / 8, 190); text(ctx, time >= words[star].time ? words[star].text.toUpperCase() : "", W / 2, H * 0.52, `900 ${big}px ${FONT}`, "#fff", "center", "middle");
-    text(ctx, shown(star + 1, words.length), W / 2, H * 0.64, `italic 600 ${W / 38}px ${SERIF}`, "#fff", "center", "middle");
+    const dy = (noise(now + 21) - 0.35) * H * 0.22, big = Math.min(W / 8, 190);
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
+    const top = shown(0, star), rest = shown(star + 1, words.length);
+    let y = H / 2 + dy - big * 0.55;
+    if (top) { text(ctx, top, W / 2, y - big * 0.15, `italic 600 ${W / 38}px ${SERIF}`, "#fff", "center", "bottom"); }
+    if (time >= words[star].time) {
+      const pop = 1 + 0.35 * (1 - sp(time - words[star].time, "snap"));
+      ctx.save(); ctx.translate(W / 2, y + big * 0.45); ctx.scale(pop, pop);
+      ctx.font = `900 ${big}px "Arial Narrow","Segoe UI Variable Display Semibold",${FONT}`; (ctx as any).fontStretch = "condensed";
+      const label = words[star].text.toUpperCase(); let size = big; const wdt = ctx.measureText(label).width; if (wdt > W * 0.8) size = big * (W * 0.8) / wdt;
+      ctx.font = `900 ${size}px "Arial Narrow",${FONT}`; const g = ctx.createLinearGradient(0, -size / 2, 0, size / 2); g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#ffd98a");
+      ctx.fillStyle = g; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, 0, 0); ctx.restore();
+    }
+    (ctx as any).fontStretch = "expanded";
+    if (rest) text(ctx, rest, W / 2, y + big + W / 34 * 0.6, `800 ${W / 34}px ${FONT}`, "#fff", "center", "middle");
+    (ctx as any).fontStretch = "normal"; ctx.restore();
   }
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H * 0.042); ctx.fillRect(0, H * 0.958, W, H * 0.042);
 }
@@ -329,18 +346,39 @@ function glow(ctx: CanvasRenderingContext2D, st: Stage) {
   v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.55)"); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 }
 
-// ---- Edge light: a two-colour light round the screen's edge that follows the beat ----
-export function edgeLight(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, colours: string[], width: number, speed: number, beat: Beat, spread = 40, dance = true) {
-  const k = dance ? 1 + beat.level * 0.5 + beat.kick * 0.9 : 1;
-  const grad = ctx.createConicGradient(t * speed * 0.6, W / 2, H / 2);
-  const cs = colours.length ? colours : ["#fff"];
-  cs.forEach((c, i) => grad.addColorStop(i / cs.length, c)); grad.addColorStop(1, cs[0]);
-  ctx.save();
-  // The spill: a soft wide glow inward from the edge.
-  ctx.globalAlpha = dance ? 0.5 + beat.level * 0.4 : 0.7;
-  ctx.filter = `blur(${Math.max(2, spread * k * 0.6)}px)`; ctx.strokeStyle = grad; ctx.lineWidth = width * 2.2 * k + spread * 0.6;
-  ctx.strokeRect(0, 0, W, H);
-  // The rim: a crisp bright line right at the edge.
-  ctx.filter = "none"; ctx.globalAlpha = 0.95; ctx.lineWidth = width * k; ctx.strokeRect(0, 0, W, H);
-  ctx.restore();
+// ---- Edge light, ported from the Mac's EdgeView: one colour, a bright patch drifting round the edge,
+// the whole line flaring on every beat and the patch rushing ahead on kicks, dipping around the island ----
+const edge = { angle: 0, last: 0, surge: 0, flare: 0 };
+function mix(hex: string, white: number) { const c = document.createElement("canvas").getContext("2d")!; c.fillStyle = hex; const v = c.fillStyle as string;
+  const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(v); if (!m) return { r: 255, g: 255, b: 255, soft: "rgb(255,255,255)" };
+  const [r, g, b] = [1, 2, 3].map((i) => parseInt(m[i], 16)); const w = (x: number) => Math.round(x + (255 - x) * white); return { r, g, b, soft: `rgb(${w(r)},${w(g)},${w(b)})` }; }
+const colourCache = new Map<string, ReturnType<typeof mix>>();
+export function edgeLight(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, colours: string[], width: number, speed: number, beat: Beat, spread = 40, dance = true, playing = true, island: { w: number; h: number } | null = { w: 200, h: 28 }) {
+  const dt = Math.min(0.1, edge.last ? t - edge.last : 0); edge.last = t;
+  let lineW: number, glow: number, opacity: number;
+  if (playing) {
+    const kick = dance ? beat.kick : 0, level = dance ? beat.level : 0.4;
+    edge.surge = Math.max(edge.surge * Math.exp(-dt * 6), kick);
+    edge.flare += (level - edge.flare) * Math.min(1, dt * 8);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) edge.angle -= dt * (0.35 + 0.25 * speed + edge.surge * 3.2);
+    const push = edge.surge * 0.9 + edge.flare * 0.5, step = Math.round(Math.min(push, 1.4) * 4) / 4;
+    lineW = width * (0.45 + step * 0.55); glow = width * (1.1 + step * 2.4); opacity = Math.min(1, 0.4 + edge.surge * 0.6 + edge.flare * 0.35);
+  } else { lineW = width * 0.6; glow = width * 1.2; opacity = 0.45; }
+  glow *= spread / 40;
+  const first = colours[0] ?? "#ffffff";
+  let c = colourCache.get(first); if (!c) { c = mix(first, 0.25); colourCache.set(first, c); }
+  const a = (x: number) => `rgba(${c!.r},${c!.g},${c!.b},${x})`;
+  const wheel = ctx.createConicGradient(edge.angle - Math.PI / 2, W / 2, H / 2);
+  [[0, c.soft], [0.1, a(0.75)], [0.28, a(0.28)], [0.5, a(0.18)], [0.72, a(0.28)], [0.9, a(0.75)], [1, c.soft]].forEach(([o, col]) => wheel.addColorStop(o as number, col as string));
+  // The screen's border, stepping down and round the island at the top.
+  const r = { x: 1.5, y: 1.5, w: W - 3, h: H - 3 }, k0 = 12, p = new Path2D();
+  const mid = W / 2; p.moveTo(mid, r.y + r.h);
+  p.arcTo(r.x + r.w, r.y + r.h, r.x + r.w, r.y, k0); p.arcTo(r.x + r.w, r.y, r.x, r.y, k0);
+  if (island && island.w > 0 && island.w < r.w - 60) {
+    const half = island.w / 2, low = r.y + island.h + 1.5, k = Math.min(10, island.h / 2), right = mid + half, left = mid - half;
+    p.lineTo(right + k, r.y); p.arcTo(right, r.y, right, low, k * 0.6); p.arcTo(right, low, left, low, k * 1.6); p.arcTo(left, low, left, r.y, k * 1.6); p.arcTo(left, r.y, left - k, r.y, k * 0.6);
+  }
+  p.arcTo(r.x, r.y, r.x, r.y + r.h, k0); p.arcTo(r.x, r.y + r.h, mid, r.y + r.h, k0); p.closePath();
+  ctx.save(); ctx.globalAlpha = opacity; ctx.lineJoin = "round"; ctx.strokeStyle = wheel; ctx.lineWidth = lineW;
+  ctx.shadowColor = c.soft; ctx.shadowBlur = glow * 2; ctx.stroke(p); ctx.shadowBlur = glow; ctx.stroke(p); ctx.restore();
 }
