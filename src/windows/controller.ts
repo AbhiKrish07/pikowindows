@@ -8,8 +8,8 @@ import { SaverRule } from "../core/misc";
 import { key as lyricKey, cleanTitle } from "../core/lyrics";
 import { samples, RATE, isKeyboardPack, SOUND_PACKS, packTitle, packDetail, type SoundEvent } from "../core/sound";
 
-const STYLES = ["classic", "stars", "wall", "cinema", "cards", "bloom", "notebook", "tide", "widgets", "sleeve"] as const;
-const STYLE_TITLES: Record<string, string> = { classic: "Classic", stars: "Stars", wall: "Wall", cinema: "Cinema", cards: "Pop-ups", bloom: "Bloom", notebook: "Notebook", tide: "Tide", widgets: "Widgets", sleeve: "Cover" };
+const STYLES = ["glow", "classic", "stars", "wall", "cinema", "cards", "bloom", "notebook", "tide", "widgets", "sleeve"] as const;
+const STYLE_TITLES: Record<string, string> = { glow: "Glow", classic: "Classic", stars: "Stars", wall: "Wall", cinema: "Cinema", cards: "Pop-ups", bloom: "Bloom", notebook: "Notebook", tide: "Tide", widgets: "Widgets", sleeve: "Cover" };
 const BACKDROPS: [string, string][] = [["live", "See-through (live wallpaper)"], ["wallpaper", "Still wallpaper"], ["picture", "My picture"], ["cover", "Album art"]];
 
 let ambientOpen = false, desktopOn = false, saverSince: number | null = null, saverRestoresDesktop = false;

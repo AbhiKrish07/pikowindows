@@ -99,7 +99,7 @@ pub async fn open_window(app: AppHandle, kind: String, saver: Option<bool>, note
     let (mx, my, mw, mh, _) = monitor_rect(&app);
     let r = (|| -> tauri::Result<WebviewWindow> {
         Ok(match label {
-            "capture" => overlay(build(&app, label, &hash)).inner_size(560.0, 300.0).center().always_on_top(true).build()?,
+            "capture" => overlay(build(&app, label, &hash)).inner_size(520.0, 240.0).center().always_on_top(true).build()?,
             "sticky" => overlay(build(&app, label, &hash)).inner_size(380.0, 440.0).resizable(true).center().always_on_top(true).build()?,
             "pocket" => build(&app, label, &hash).title("Piko").inner_size(900.0, 620.0).min_inner_size(640.0, 420.0).center().build()?,
             "settings" => build(&app, label, &hash).title("Piko Settings").inner_size(520.0, 640.0).center().build()?,

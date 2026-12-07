@@ -41,14 +41,14 @@ export function draw(ctx: CanvasRenderingContext2D, st: Stage) {
   ctx.clearRect(0, 0, st.W, st.H); ctx.save();
   switch (st.style) {
     case "classic": classic(ctx, st); break; case "stars": stars(ctx, st); break; case "cards": cards(ctx, st); break; case "bloom": bloom(ctx, st); break;
-    case "notebook": notebook(ctx, st); break; case "tide": tide(ctx, st); break; case "widgets": widgets(ctx, st); break; case "wall": wall(ctx, st); break; case "cinema": cinema(ctx, st); break;
+    case "notebook": notebook(ctx, st); break; case "glow": glow(ctx, st); break; case "tide": tide(ctx, st); break; case "widgets": widgets(ctx, st); break; case "wall": wall(ctx, st); break; case "cinema": cinema(ctx, st); break;
   }
   ctx.restore();
 }
 /** Styles that paint a whole scene of their own, so the page background is not needed behind them. */
-export const paintsOwnScene = (s: LyricStyle) => ["bloom", "widgets", "wall", "cinema", "sleeve"].includes(s);
+export const paintsOwnScene = (s: LyricStyle) => ["glow", "bloom", "widgets", "wall", "cinema", "sleeve"].includes(s);
 export function fps(style: LyricStyle, long: boolean): number {
-  switch (style) { case "wall": return long ? 15 : 30; case "classic": case "notebook": case "cards": case "widgets": return long ? 10 : 15; case "cinema": case "bloom": case "tide": return long ? 15 : 24; case "stars": return long ? 20 : 30; default: return 1; }
+  switch (style) { case "wall": return long ? 15 : 30; case "glow": return long ? 20 : 30; case "classic": case "notebook": case "cards": case "widgets": return long ? 10 : 15; case "cinema": case "bloom": case "tide": return long ? 15 : 24; case "stars": return long ? 20 : 30; default: return 1; }
 }
 
 // ---- Classic: the cover on the left and big verses gliding up on the right ----
@@ -204,7 +204,7 @@ function cards(ctx: CanvasRenderingContext2D, st: Stage) {
     ctx.save(); ctx.globalAlpha = cur ? Math.min(1, k) : 0.5; ctx.translate(W / 2, y + h / 2 + (cur ? (1 - Math.min(1, k)) * 120 : 0)); ctx.scale(sc, sc);
     ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
     if (variant === 0) { rrect(ctx, -w / 2, -h / 2, w, h, 28); ctx.fillStyle = "#2f8cff"; ctx.fill(); }                           // message bubble
-    else if (variant === 1) { rrect(ctx, -w / 2, -h / 2, w, h, 22); ctx.fillStyle = "rgba(40,40,46,.92)"; ctx.fill(); ctx.shadowColor = "transparent"; text(ctx, "♪  Piko", -w / 2 + 22, -h / 2 + 22, `600 13px ${FONT}`, "rgba(255,255,255,.6)", "left", "middle"); }  // notification
+    else if (variant === 1) { rrect(ctx, -w / 2, -h / 2, w, h, 22); ctx.fillStyle = "rgba(40,40,46,.92)"; ctx.fill(); ctx.shadowColor = "transparent"; text(ctx, "Piko", -w / 2 + 22, -h / 2 + 22, `600 13px ${FONT}`, "rgba(255,255,255,.6)", "left", "middle"); }  // notification
     else if (variant === 2) { rrect(ctx, -w / 2, -h / 2, w, h, h / 2 > 60 ? 28 : h / 2); ctx.fillStyle = "rgba(255,255,255,.95)"; ctx.fill(); }  // search field
     else if (variant === 3) { rrect(ctx, -w / 2, -h / 2, w, h, 18); ctx.fillStyle = st.card; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.25)"; ctx.lineWidth = 1.5; ctx.stroke(); }   // song card
     else { ctx.rotate(((noise(i) - 0.5) * 6 * Math.PI) / 180); rrect(ctx, -w / 2, -h / 2, w, h, 6); ctx.fillStyle = "#ffe36e"; ctx.fill(); }             // sticky note
@@ -305,13 +305,35 @@ function cinema(ctx: CanvasRenderingContext2D, st: Stage) {
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H * 0.042); ctx.fillRect(0, H * 0.958, W, H * 0.042);
 }
 
-// ---- Edge light: a ring of colour that travels round the screen's edge ----
-export function edgeLight(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, colours: string[], width: number, speed: number, beat: Beat) {
-  ctx.save(); ctx.lineWidth = width * (1 + beat.level * 0.6 + beat.kick * 0.5); ctx.globalAlpha = 0.85;
-  const per = 2 * (W + H), off = (t * speed * 0.12 * per) % per, segs = 160; ctx.lineCap = "butt";
-  const at = (d: number) => { d = ((d % per) + per) % per; if (d < W) return [d, 0]; if (d < W + H) return [W, d - W]; if (d < 2 * W + H) return [W - (d - W - H), H]; return [0, H - (d - 2 * W - H)]; };
-  ctx.shadowBlur = width * 3; for (let i = 0; i < segs; i++) {
-    const a = at((i / segs) * per + off), b = at(((i + 1.2) / segs) * per + off), f = (i / segs) * colours.length, c = colours[Math.floor(f) % colours.length];
-    ctx.strokeStyle = c; ctx.shadowColor = c; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+// ---- Glow: the cover fills the screen as slow-moving artwork ----
+function glow(ctx: CanvasRenderingContext2D, st: Stage) {
+  const { W, H, beat } = st, t = performance.now() / 1000;
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  const pic = st.art ?? st.backdrop;
+  if (pic) {
+    // A slow drift and breathe, with a small push on each beat.
+    const sc = 1.14 + 0.05 * Math.sin(t / 9) + beat.kick * 0.015;
+    ctx.save(); ctx.translate(W / 2 + Math.sin(t / 13) * W * 0.03, H / 2 + Math.cos(t / 11) * H * 0.02); ctx.scale(sc, sc);
+    ctx.filter = "saturate(1.15)"; cover(ctx, pic, -W / 2, -H / 2, W, H); ctx.filter = "none"; ctx.restore();
+  } else {
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, st.second); g.addColorStop(1, st.glow); ctx.fillStyle = g; ctx.globalAlpha = 0.6; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+  }
+  const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+  v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.55)"); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+}
+
+// ---- Edge light: a two-colour light round the screen's edge that follows the beat ----
+export function edgeLight(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, colours: string[], width: number, speed: number, beat: Beat, spread = 40, dance = true) {
+  const k = dance ? 1 + beat.level * 0.5 + beat.kick * 0.9 : 1;
+  const grad = ctx.createConicGradient(t * speed * 0.6, W / 2, H / 2);
+  const cs = colours.length ? colours : ["#fff"];
+  cs.forEach((c, i) => grad.addColorStop(i / cs.length, c)); grad.addColorStop(1, cs[0]);
+  ctx.save();
+  // The spill: a soft wide glow inward from the edge.
+  ctx.globalAlpha = dance ? 0.5 + beat.level * 0.4 : 0.7;
+  ctx.filter = `blur(${Math.max(2, spread * k * 0.6)}px)`; ctx.strokeStyle = grad; ctx.lineWidth = width * 2.2 * k + spread * 0.6;
+  ctx.strokeRect(0, 0, W, H);
+  // The rim: a crisp bright line right at the edge.
+  ctx.filter = "none"; ctx.globalAlpha = 0.95; ctx.lineWidth = width * k; ctx.strokeRect(0, 0, W, H);
   ctx.restore();
 }

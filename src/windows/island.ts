@@ -1,7 +1,7 @@
 // The top-of-screen island: closed pill, peek, and the open shelf of widgets.
 import { settings, set, onSettings, state, onMedia, onPalette, palette, store, elapsed, onLyrics, lyrics, type IslandWidgetId, type QuickItem } from "../ui/state";
 import { invoke, listen, emit } from "../ui/tauri";
-import { ICON } from "../ui/icons";
+import { ICON, SYM } from "../ui/icons";
 import { mountWisp } from "../ui/wisp";
 import { open as openTasks, find } from "../core/tasks";
 import * as Due from "../core/due";
@@ -95,7 +95,7 @@ const iconBtn = (name: keyof typeof ICON, label: string, act: string, extra = ""
 
 function coverHTML(sz: number, big = true) {
   const src = state.artwork;
-  const inner = src ? `<img src="${src}" alt="">` : `<span class="note" style="font-size:${sz * 0.38}px">♪</span>`;
+  const inner = src ? `<img src="${src}" alt="">` : `<span class="note" style="width:${sz * 0.42}px;height:${sz * 0.42}px;display:flex">${SYM.music}</span>`;
   return `<div class="cover" data-act="openPlayer" title="Open the app that is playing" style="width:${sz}px;height:${sz}px;border-radius:${sz * 0.18}px">${inner}${big && sz > 60 && state.media?.appName ? `<span style="position:absolute;right:3px;bottom:3px;font-size:9px;background:rgba(0,0,0,.55);padding:1px 5px;border-radius:6px" title="Playing in ${esc(state.media.appName)}">${esc(state.media.appName)}</span>` : ""}</div>`;
 }
 
@@ -127,7 +127,7 @@ function render() {
   if (mode === "closed") body = closedHTML();
   else if (mode === "peek") body = closedHTML() + peekHTML();
   else body = toolbarHTML() + (editing ? trayHTML() : "") + openHTML();
-  const html = `${glass}<div class="content ${mode}">${body}</div>`;
+  const html = `${glass}<div class="content mode-${mode}">${body}</div>`;
   if (html === lastHTML) { updateLive(); return; }
   lastHTML = html;
   root.innerHTML = html;
@@ -151,7 +151,7 @@ function peekHTML() {
   const m = state.media, nr = nextReminder();
   return `<div class="peek" data-act="open">${coverHTML(92)}<div class="info"><div class="title">${esc(m?.title ?? "Nothing playing")}</div>
   <div class="sub dim" data-singer>${esc(singer ?? m?.artist ?? "Your music")}</div>${scrubHTML()}
-  <div class="row">${transportHTML(17, 22)}<span class="dim" style="font-size:11px;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${nr ? `⏰ ${esc(nr.text)} · ${fmtTime(new Date(nr.due ?? Date.now()))}` : `${store.items.length} in pocket`}</span></div></div></div>`;
+  <div class="row">${transportHTML(17, 22)}<span class="dim" style="font-size:11px;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${nr ? `<span style="display:inline-flex;width:11px;height:11px;vertical-align:-1px;margin-right:4px">${SYM.alarm}</span>${esc(nr.text)} · ${fmtTime(new Date(nr.due ?? Date.now()))}` : `${store.items.length} in pocket`}</span></div></div></div>`;
 }
 let singer: string | null = null;
 
@@ -200,9 +200,9 @@ function widgetHTML(id: IslandWidgetId): string {
     case "system": { const M = (l: string, v: number | null) => v === null ? "" : `<div class="meter"><span class="lab">${l}</span><span class="barx"><i style="width:${Math.min(100, v)}%"></i></span><span class="pct">${Math.round(v)}%</span></div>`;
       return `<h4>System</h4>${meters ? M("CPU", meters.cpu) + M("Memory", meters.memory) + M("Disk", meters.disk) + M(meters.charging ? "Charging" : "Battery", meters.battery ?? null) : `<div class="small dim">Measuring…</div>`}`; }
     case "bluetooth": return `<h4>Bluetooth</h4>${btList.length ? btList.slice(0, 5).map((d) => `<div class="bt ${d.connected ? "on" : ""}" data-act="bt:${esc(d.id)}" title="${d.connected ? "Connected" : "Not connected. Click to open Bluetooth settings"}"><span class="dot"></span><span class="n">${esc(d.name)}</span><span class="b">${esc(d.battery.join(" · "))}</span></div>`).join("") : `<div class="small dim">${meters === null && btList === null ? "Looking…" : "No paired devices found."}</div>`}`;
-    case "sound": return `<h4>App sound</h4>${mixList.length ? mixList.slice(0, 4).map((a) => `<div class="mix"><span class="n" title="${esc(a.name)}">${esc(a.name)}</span><input type="range" min="0" max="100" value="${Math.round(a.volume * 100)}" data-mix="${esc(a.id)}"><span class="v" data-mixv="${esc(a.id)}">${Math.round(a.volume * 100)}</span><span class="m" data-act="mute:${esc(a.id)}" title="Mute">${a.muted ? "🔇" : "🔊"}</span></div>`).join("") : `<div class="small dim">Nothing is making sound.</div>`}`;
+    case "sound": return `<h4>App sound</h4>${mixList.length ? mixList.slice(0, 4).map((a) => `<div class="mix"><span class="n" title="${esc(a.name)}">${esc(a.name)}</span><input type="range" min="0" max="100" value="${Math.round(a.volume * 100)}" data-mix="${esc(a.id)}"><span class="v" data-mixv="${esc(a.id)}">${Math.round(a.volume * 100)}</span><span class="m" data-act="mute:${esc(a.id)}" title="Mute"><span style="display:inline-flex;width:13px;height:13px">${a.muted ? SYM.mute : SYM.speaker}</span></span></div>`).join("") : `<div class="small dim">Nothing is making sound.</div>`}`;
     case "tasks": { const open = openTasks(store.items);
-      return `<h4>Tasks</h4>${open.length ? "" : `<div class="small dim">All done. Add one below.</div>`}${open.slice(0, 3).map((t) => `<div class="task"><span class="box" data-act="tick:${t.noteID}:${t.location}" title="Tick">☐</span><div class="tt"><div>${esc(t.text)}</div>${t.due ? `<div class="dt">${dueLabel(t.due)}</div>` : t.detail ? `<div class="dt">${esc(t.detail)}</div>` : ""}</div></div>`).join("")}
+      return `<h4>Tasks</h4>${open.length ? "" : `<div class="small dim">All done. Add one below.</div>`}${open.slice(0, 3).map((t) => `<div class="task"><span class="box" data-act="tick:${t.noteID}:${t.location}" title="Tick" style="display:inline-flex;width:13px;height:13px;margin-top:1px">${SYM.box}</span><div class="tt"><div>${esc(t.text)}</div>${t.due ? `<div class="dt">${dueLabel(t.due)}</div>` : t.detail ? `<div class="dt">${esc(t.detail)}</div>` : ""}</div></div>`).join("")}
       <input class="field" style="margin-top:auto;font-size:11px;padding:6px 8px" data-taskentry placeholder="Add a task… @5pm" value="${esc(taskDraft)}">`; }
   }
 }
@@ -211,7 +211,7 @@ function listHTML(t: string, items: any[], empty: string) {
 }
 function shelfHTML() {
   const files = store.items.filter((i) => i.kind === "file");
-  if (!files.length) return `<div class="shelf"><div class="empty"><div style="font-size:26px">⇩</div>Drop files here. Wisp holds on to them.</div></div>`;
+  if (!files.length) return `<div class="shelf"><div class="empty"><div style="width:26px;height:26px;display:flex">${SYM.arrowDown}</div>Drop files here. Wisp holds on to them.</div></div>`;
   return `<div class="shelf">${files.map((f) => `<div class="file" data-act="file:${f.id}" data-ctx="file:${f.id}" title="${esc(f.path ?? "")}"><div class="ic">${ICON.doc}</div><div>${esc(f.text)}</div></div>`).join("")}</div>`;
 }
 function clipsHTML() {
@@ -241,7 +241,7 @@ function updateLive() {
   const fs = root.querySelector("[data-focus-small]"); if (fs && focusEnd) fs.textContent = clock(Math.max(0, (focusEnd - Date.now()) / 1000));
   const c = root.querySelector("[data-clock]"); if (c) c.textContent = fmtTime(new Date());
   const sg = root.querySelector("[data-singer]"); if (sg) sg.textContent = singer ?? state.media?.artist ?? "Your music";
-  root.querySelectorAll<HTMLImageElement>("img[data-icon]").forEach((img) => { if (img.src) return; invoke<string | null>("file_icon", { path: img.dataset.icon }).then((u) => { if (u) img.src = u; else img.replaceWith(Object.assign(document.createElement("span"), { textContent: "▣" })); }); });
+  root.querySelectorAll<HTMLImageElement>("img[data-icon]").forEach((img) => { if (img.src) return; invoke<string | null>("file_icon", { path: img.dataset.icon }).then((u) => { if (u) img.src = u; else { const f = document.createElement("span"); f.style.cssText = "display:flex;width:60%;height:60%;margin:auto"; f.innerHTML = SYM.doc; img.replaceWith(f); }; }); });
 }
 
 // ---------- polling widgets that need the system ----------

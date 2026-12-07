@@ -3,15 +3,15 @@
 import { settings, set, onSettings, state, onMedia, onPalette, palette, elapsed, lyrics, onLyrics, loadImage, type LyricStyle, type BackdropChoice, type LightStyle } from "../ui/state";
 import { invoke, listen, emit } from "../ui/tauri";
 import { draw, edgeLight, fps, paintsOwnScene, type Beat } from "../ui/stage";
-import { ICON } from "../ui/icons";
+import { ICON, SYM } from "../ui/icons";
 
-const STYLES: [LyricStyle, string][] = [["classic", "Classic"], ["stars", "Stars"], ["wall", "Wall"], ["cinema", "Cinema"], ["cards", "Pop-ups"], ["bloom", "Bloom"], ["notebook", "Notebook"], ["tide", "Tide"], ["widgets", "Widgets"], ["sleeve", "Cover"]];
+const STYLES: [LyricStyle, string][] = [["glow", "Glow"], ["classic", "Classic"], ["stars", "Stars"], ["wall", "Wall"], ["cinema", "Cinema"], ["cards", "Pop-ups"], ["bloom", "Bloom"], ["notebook", "Notebook"], ["tide", "Tide"], ["widgets", "Widgets"], ["sleeve", "Cover"]];
 const BACKDROPS: [BackdropChoice, string][] = [["live", "See-through (live wallpaper)"], ["wallpaper", "Still wallpaper"], ["picture", "My picture"], ["cover", "Album art"]];
 const LIGHTS: LightStyle[] = ["song", "sunset", "ocean", "aurora", "neon", "gold", "white", "custom"];
 const PRESETS: Record<string, number[]> = { sunset: [0xff5e3a, 0xff2d78, 0xffb03a], ocean: [0x00e5ff, 0x2b6cf6, 0x00ffc2], aurora: [0x37ff8b, 0x00c2ff, 0xa05bff], neon: [0xff00c8, 0x00f0ff, 0xf8ff00], gold: [0xffc94a, 0xff8a00, 0xffe9a8], white: [0xffffff, 0xdde8ff, 0xffffff] };
 const hex = (n: number) => "#" + n.toString(16).padStart(6, "0");
 export function lightColours(): string[] {
-  if (settings.lightStyle === "song") return [palette.glow, palette.second, palette.glow];
+  if (settings.lightStyle === "song") return [palette.glow, palette.second];
   if (settings.lightStyle === "custom") return settings.lightCustom.map(hex);
   return (PRESETS[settings.lightStyle] ?? PRESETS.sunset).map(hex);
 }
@@ -53,7 +53,7 @@ export function startAmbient(kind: "ambient" | "desktop" | "light") {
     bgImg = settings.backdrop === "cover" ? (palette.backdrop ? backdropImg : null) : await loadBackdrop();
     paintBg();
   };
-  const staged = () => !!state.media && (lyrics.state === "synced" || settings.lyricStyle === "sleeve");
+  const staged = () => !!state.media && (lyrics.state === "synced" || settings.lyricStyle === "sleeve" || settings.lyricStyle === "glow");
   let lastBg = "";
   function paintBg() {
     if (kind !== "ambient") { bg.style.cssText = "position:fixed;inset:0"; return; }
@@ -78,10 +78,10 @@ export function startAmbient(kind: "ambient" | "desktop" | "light") {
     if (document.hidden) return;
     const time = elapsed(state.media) + settings.lyricOffset, b = beat(time);
     ctx.clearRect(0, 0, innerWidth, innerHeight);
-    if (kind !== "light" && state.media && lyrics.state === "synced" && settings.lyricStyle !== "sleeve") {
+    if (kind !== "light" && state.media && (lyrics.state === "synced" || settings.lyricStyle === "glow") && settings.lyricStyle !== "sleeve") {
       draw(ctx, { style: settings.lyricStyle, song: lyrics.sheet, time, beat: b, W: innerWidth, H: innerHeight, title: state.media.title, artist: state.media.artist, duration: state.media.duration, art, backdrop: backdropImg, glow: palette.glow, second: palette.second, card: palette.card, playing: state.media.playing, overlay: kind === "desktop" });
     }
-    if (kind !== "desktop" && settings.edgeLight) edgeLight(ctx, innerWidth, innerHeight, now / 1000, lightColours(), settings.lightWidth, settings.lightSpeed, b);
+    if (kind !== "desktop" && settings.edgeLight) edgeLight(ctx, innerWidth, innerHeight, now / 1000, lightColours(), settings.lightWidth, settings.lightSpeed, b, settings.lightSpread, settings.lightDance);
     if (kind === "ambient") updateTimeline(time);
   };
 
@@ -102,7 +102,7 @@ export function startAmbient(kind: "ambient" | "desktop" | "light") {
     if (staged() && settings.lyricStyle === "sleeve") {
       const side = Math.min(innerHeight * 0.44, innerWidth * 0.34);
       out.innerHTML = `<div class="cover-page"><div class="tint" style="background:linear-gradient(135deg,${palette.second.replace(/[\d.]+\)$/, ".22)")},transparent,${palette.glow.replace(/[\d.]+\)$/, ".14)")})"></div>
-        <div class="frame" style="box-shadow:0 18px 30px rgba(0,0,0,.55),0 0 ${side * 0.5}px ${palette.glow.replace(/[\d.]+\)$/, ".28)")}"><div class="art" style="width:${side}px;height:${side}px">${state.artwork ? `<img src="${state.artwork}" data-open-player>` : `<div style="height:100%;display:flex;align-items:center;justify-content:center;font-size:${side * 0.25}px;opacity:.4">♪</div>`}</div></div>
+        <div class="frame" style="box-shadow:0 18px 30px rgba(0,0,0,.55),0 0 ${side * 0.5}px ${palette.glow.replace(/[\d.]+\)$/, ".28)")}"><div class="art" style="width:${side}px;height:${side}px">${state.artwork ? `<img src="${state.artwork}" data-open-player>` : `<div style="height:100%;display:flex;align-items:center;justify-content:center;opacity:.4"><span style="width:${side * 0.25}px;height:${side * 0.25}px;display:flex">${SYM.music}</span></div>`}</div></div>
         <h1>${esc(m?.title ?? "Nothing playing")}</h1><div class="artist">${esc(m?.artist ?? "")}</div>${saving ? "" : scrub(true, Math.max(side, 300))}</div>`;
     } else if (!staged()) {
       const side = Math.min(innerHeight * 0.4, innerWidth * 0.3);
@@ -115,8 +115,8 @@ export function startAmbient(kind: "ambient" | "desktop" | "light") {
   function renderUI() {
     if (kind !== "ambient") { ui.innerHTML = ""; return; }
     const m = state.media, st = staged();
-    const html = `<div class="amb-ui"><div class="amb-top"><button class="pill" data-menu="bg">▾ Background</button><button class="pill" data-act="desktop">${ICON.window.replace("<svg", '<svg style="width:12px;height:12px;vertical-align:-1px;margin-right:5px;fill:currentColor"')}Put on desktop</button><button class="round" data-act="close" title="Close ambient mode" aria-label="Close ambient mode">${ICON.close.replace("<svg", '<svg style="width:14px;height:14px;fill:currentColor"')}</button></div>
-      <div class="amb-bottom"><div style="display:flex;gap:14px;align-items:center;padding-left:12px">${st && settings.lyricStyle === "classic" && m ? `<div class="transport"><button class="icon" data-act="prev">${ICON.prev}</button><button class="icon big" data-act="toggle">${m.playing ? ICON.pause : ICON.play}</button><button class="icon" data-act="next">${ICON.next}</button></div>` : st && settings.lyricStyle !== "sleeve" && m ? `<div style="display:flex;gap:10px;align-items:center;font-size:13px"><b>${esc(m.title)}</b><span style="opacity:.6">${esc(m.artist)}</span></div>` : ""}</div>
+    const html = `<div class="amb-ui"><div class="amb-top"><button class="pill" data-menu="bg">Background<span style="display:inline-flex;width:10px;height:10px;opacity:.6">${SYM.chevron}</span></button><button class="pill" data-act="desktop">${ICON.window.replace("<svg", '<svg style="width:12px;height:12px;vertical-align:-1px;margin-right:5px;fill:currentColor"')}Put on desktop</button><button class="round" data-act="close" title="Close ambient mode" aria-label="Close ambient mode">${ICON.close.replace("<svg", '<svg style="width:14px;height:14px;fill:currentColor"')}</button></div>
+      <div class="amb-bottom"><div style="display:flex;gap:14px;align-items:center;padding-left:12px">${st && settings.lyricStyle === "glow" && m ? `<div class="np">${state.artwork ? `<img src="${state.artwork}" data-open-player>` : ""}<div class="np-t"><b>${esc(m.title)}</b><span>${esc(m.artist)}</span>${scrub(false, 260)}</div><div class="transport"><button class="icon" data-act="prev">${ICON.prev}</button><button class="icon big" data-act="toggle">${m.playing ? ICON.pause : ICON.play}</button><button class="icon" data-act="next">${ICON.next}</button></div></div>` : st && settings.lyricStyle === "classic" && m ? `<div class="transport"><button class="icon" data-act="prev">${ICON.prev}</button><button class="icon big" data-act="toggle">${m.playing ? ICON.pause : ICON.play}</button><button class="icon" data-act="next">${ICON.next}</button></div>` : st && settings.lyricStyle !== "sleeve" && m ? `<div style="display:flex;gap:10px;align-items:center;font-size:13px"><b>${esc(m.title)}</b><span style="opacity:.6">${esc(m.artist)}</span></div>` : ""}</div>
       ${m ? `<div class="picker">${STYLES.map(([s, t]) => `<button class="${s === settings.lyricStyle ? "on" : ""}" data-style="${s}">${t}</button>`).join("")}</div>` : ""}</div></div>`;
     if (html !== lastUI) { lastUI = html; ui.innerHTML = html; }
   }
@@ -127,7 +127,7 @@ export function startAmbient(kind: "ambient" | "desktop" | "light") {
   function backgroundMenu(ev: MouseEvent) {
     const r = (ev.target as HTMLElement).getBoundingClientRect();
     popup(r.right, r.bottom + 6, (m) => {
-      const add = (label: string, fn: () => void, on = false) => { const d = document.createElement("div"); d.textContent = (on ? "✓ " : "   ") + label; d.onclick = fn; m.append(d); };
+      const add = (label: string, fn: () => void, on = false) => { const d = document.createElement("div"); d.innerHTML = `<span style="width:12px;display:inline-flex">${on ? SYM.boxOn.replace('fill="currentColor"', 'fill="transparent"') : ""}</span>` + label.replace(/</g, "&lt;"); d.onclick = fn; m.append(d); };
       for (const [c, t] of BACKDROPS) add(t, () => { if (c === "picture" && !settings.picturePath) choosePicture(); else set("backdrop", c); }, settings.backdrop === c);
       add("Choose a picture…", choosePicture); m.append(document.createElement("hr"));
       add("Screen edge light", () => set("edgeLight", !settings.edgeLight), settings.edgeLight);
@@ -158,6 +158,10 @@ export function startAmbient(kind: "ambient" | "desktop" | "light") {
   });
   // Escape closes. The saver also ends on any key, click or movement (the controller watches the idle time as well).
   addEventListener("keydown", (e) => { if (kind === "ambient" && (e.key === "Escape" || saving)) invoke("close_window", { kind: "ambient" }); });
+  // Controls fade away while the pointer rests, as in a video player.
+  let restTimer: number | undefined;
+  const wake = () => { document.body.classList.remove("resting"); clearTimeout(restTimer); restTimer = window.setTimeout(() => document.body.classList.add("resting"), 3000); };
+  if (kind === "ambient") { addEventListener("mousemove", wake); wake(); }
   if (saving) { let ready = false; setTimeout(() => (ready = true), 1500); for (const ev of ["mousedown", "mousemove", "wheel", "touchstart"]) addEventListener(ev, () => { if (ready) invoke("close_window", { kind: "ambient" }); }, { passive: true }); }
 
   const all = async () => { await refreshImages(); renderCover(); renderUI(); };

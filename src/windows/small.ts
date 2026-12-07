@@ -3,6 +3,8 @@ import { settings, set, onSettings, state, store, palette, type Item } from "../
 import { invoke, listen, emit, inTauri } from "../ui/tauri";
 import { mountWisp, type PetState } from "../ui/wisp";
 import { mountEditor } from "../ui/editor";
+import { SYM } from "../ui/icons";
+const ic = (svg: string) => `<span class="ic">${svg}</span>`;
 import { parse as parseCapture } from "../core/parser";
 import { newItem, search, title as itemTitle, body as itemBody } from "../core/tasks";
 
@@ -37,17 +39,19 @@ export function startBubble() {
 // ---------- Capture ----------
 export function startCapture() {
   theme(); onSettings(theme);
-  document.body.innerHTML = `<div class="cap surface" style="margin:6px;height:calc(100% - 12px)"><div class="top"><span class="tag" id="tag">Note</span><span class="grow"></span><button class="x-btn" id="x" title="Close (esc)" aria-label="Close">✕</button></div>
-  <textarea id="t" placeholder="Save a note, “remember …” or “remind me …”" aria-label="Capture"></textarea><div class="choices" id="ch"></div><div class="row"><span class="hint grow">↩ save · ↑↓ or click a page to open it · esc</span><button class="pill" id="open" style="display:none">Open page</button></div></div>`;
+  document.body.innerHTML = `<div class="cap2 surface"><button class="icbtn x" id="x" title="Close (esc)" aria-label="Close">${ic(SYM.close)}</button>
+  <textarea id="t" placeholder="Save a note, “remember …” or “remind me …”" aria-label="Capture"></textarea>
+  <div class="mid"><span class="tag" id="tag">Note</span><span class="keys">↩ save · ↑↓ pick page · Ctrl+↩ open it · esc</span></div>
+  <div id="ch"></div><button id="open" hidden></button></div>`;
   const t = document.getElementById("t") as HTMLTextAreaElement, tag = document.getElementById("tag")!, ch = document.getElementById("ch")!, open = document.getElementById("open")!;
   let target = 0;
   const pages = () => search(store.items, "", "note").slice(0, 5);
   const label = () => { const c = parseCapture(t.value); return c.type === "link" ? "Link" : c.type === "memory" ? "Memory" : c.type === "reminder" ? `Reminder · ${c.date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` : c.type === "reminderNeedsTime" ? "Reminder · add a time, like “in 10 min”" : "Note"; };
   const draw = () => {
     tag.textContent = label(); const p = pages();
-    ch.innerHTML = [`<div class="c ${target === 0 ? "on" : ""}" data-n="0">✎ New</div>`, ...p.map((pg, i) => `<div class="c ${target === i + 1 ? "on" : ""}" data-n="${i + 1}">▤ Add to “${esc(itemTitle(pg))}”</div>`)].join("");
+    ch.innerHTML = [`<div class="opt ${target === 0 ? "on" : ""}" data-n="0">${ic(SYM.compose)}New</div>`, ...p.slice(0, 4).map((pg, i) => `<div class="opt ${target === i + 1 ? "on" : ""}" data-n="${i + 1}">${ic(SYM.page)}Add to “${esc(itemTitle(pg))}”</div>`)].join("");
     const cur = target > 0 ? p[target - 1] : null;
-    if (cur) ch.insertAdjacentHTML("beforeend", `<div class="hint" style="padding:4px 8px">${esc(itemBody(cur) ? itemBody(cur).slice(-140) : "This page is empty so far.")}</div>`);
+    if (cur) ch.insertAdjacentHTML("beforeend", `<div class="peekpage">${esc(itemBody(cur) ? itemBody(cur).slice(-140) : "This page is empty so far.")}</div>`);
     open.style.display = cur ? "" : "none";
   };
   const close = () => invoke("close_window", { kind: "capture" });
@@ -63,6 +67,7 @@ export function startCapture() {
   t.addEventListener("input", draw);
   t.addEventListener("keydown", (e) => {
     if (e.key === "Escape") return close();
+    if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); const p = pages()[target - 1]; invoke("open_window", { kind: "sticky", note: p?.id, adding: t.value.trim() }); return close(); }
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commit(); }
     const single = !t.value.includes("\n");
     if (e.key === "ArrowDown" && single) { e.preventDefault(); target = Math.min(pages().length, target + 1); draw(); }
@@ -70,7 +75,7 @@ export function startCapture() {
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   document.getElementById("x")!.onclick = close;
-  ch.onclick = (e) => { const n = (e.target as HTMLElement).closest<HTMLElement>("[data-n]"); if (!n) return; const i = Number(n.dataset.n); if (i > 0) { invoke("open_window", { kind: "sticky", note: pages()[i - 1].id, adding: t.value.trim() }); close(); } else { target = 0; draw(); t.focus(); } };
+  ch.onclick = (e) => { const n = (e.target as HTMLElement).closest<HTMLElement>("[data-n]"); if (!n) return; const i = Number(n.dataset.n); if (i > 0 && pages()[i - 1]) { invoke("open_window", { kind: "sticky", note: pages()[i - 1].id, adding: t.value.trim() }); close(); } else { target = 0; draw(); t.focus(); } };
   open.onclick = () => { const p = pages()[target - 1]; if (p) { invoke("open_window", { kind: "sticky", note: p.id, adding: t.value.trim() }); close(); } };
   listen("window-params", () => { t.value = q().get("prefill") ?? t.value; t.focus(); });
   listen("focus-capture", () => t.focus());
@@ -79,13 +84,13 @@ export function startCapture() {
 // ---------- Sticky note ----------
 export function startSticky() {
   theme(); onSettings(() => { theme(); });
-  document.body.innerHTML = `<div class="sticky"><div class="row"><select class="pill" id="pg" aria-label="Page"></select><span class="grow"></span><button class="x-btn" id="exp" title="Open in the pocket" aria-label="Open in the pocket">⤢</button><button class="x-btn" id="x" title="Close (esc)" aria-label="Close note">✕</button></div><div id="ed" style="flex:1;min-height:0"></div></div>`;
+  document.body.innerHTML = `<div class="sticky surface" style="margin:8px;height:calc(100% - 16px);box-sizing:border-box"><div class="row"><select class="pill" id="pg" aria-label="Page"></select><span class="grow"></span><button class="icbtn" id="exp" title="Open in the pocket" aria-label="Open in the pocket">${ic(SYM.expand)}</button><button class="x-btn" id="x" title="Close (esc)" aria-label="Close note">${ic(SYM.close)}</button></div><div id="ed" style="flex:1;min-height:0"></div></div>`;
   const sel = document.getElementById("pg") as HTMLSelectElement, ed = document.getElementById("ed")!;
   let current: string | null = q().get("note") ?? (settings.lastNote || null);
   const close = () => { invoke("close_window", { kind: "sticky" }); store.pruneEmptyNotes(); };
   const show = (adding = "") => {
     const pages = search(store.items, "", "note"); let page: Item | undefined = pages.find((p) => p.id === current);
-    sel.innerHTML = pages.map((p) => `<option value="${p.id}" ${p.id === current ? "selected" : ""}>${esc(itemTitle(p))}</option>`).join("") + `<option value="__new">＋ New page</option>`;
+    sel.innerHTML = pages.map((p) => `<option value="${p.id}" ${p.id === current ? "selected" : ""}>${esc(itemTitle(p))}</option>`).join("") + `<option value="__new">New page</option>`;
     if (!page) { page = pages[0]; current = page?.id ?? null; if (!page) { const n = newItem("note", ""); store.add(n); current = n.id; page = n; } }
     if (adding) store.update(page.id, (i) => { i.text = i.text + (i.text && !i.text.endsWith("\n") ? "\n" : "") + adding; });
     const fresh = store.items.find((i) => i.id === page!.id)!; const ta = mountEditor(ed, fresh, true); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);

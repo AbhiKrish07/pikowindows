@@ -9,7 +9,7 @@ export type { Item };
 
 export type ThemeName = "doodle" | "midnight" | "daylight";
 export type IslandWidgetId = "music" | "today" | "shortcuts" | "note" | "focus" | "clock" | "files" | "recent" | "apps" | "system" | "bluetooth" | "sound" | "tasks";
-export type LyricStyle = "classic" | "stars" | "wall" | "cinema" | "cards" | "bloom" | "notebook" | "tide" | "widgets" | "sleeve";
+export type LyricStyle = "glow" | "classic" | "stars" | "wall" | "cinema" | "cards" | "bloom" | "notebook" | "tide" | "widgets" | "sleeve";
 export type BackdropChoice = "live" | "wallpaper" | "picture" | "cover";
 export type LightStyle = "song" | "sunset" | "ocean" | "aurora" | "neon" | "gold" | "white" | "custom";
 export type IslandSkin = "smoke" | "art" | "picture";
@@ -19,16 +19,16 @@ export interface QuickItem { id: string; kind: "app" | "file" | "link" | "note";
 export interface Settings {
   theme: ThemeName; widgets: IslandWidgetId[]; lyricStyle: LyricStyle; quick: QuickItem[]; islandFont: IslandFont;
   backdrop: BackdropChoice; picturePath: string; edgeLight: boolean; anyPlayer: boolean; sounds: SoundPack; soundVolume: number;
-  lyricOffset: number; lightStyle: LightStyle; lightCustom: number[]; lightWidth: number; lightSpeed: number; backdropBlur: number;
+  lyricOffset: number; lightStyle: LightStyle; lightCustom: number[]; lightWidth: number; lightSpeed: number; lightSpread: number; lightDance: boolean; backdropBlur: number;
   pillIsland: boolean; islandSkin: IslandSkin; desktopMotion: boolean; saverMinutes: number; saverKeepsScreenOn: boolean;
   spotifyArt: boolean; onlineLyrics: boolean; singAlong: boolean; showPet: boolean; showIsland: boolean;
   hotKeyName: string; lastNote: string; launchAtLogin: boolean;
 }
 
 export const DEFAULTS: Settings = {
-  theme: "doodle", widgets: ["music", "tasks", "today", "shortcuts", "note", "focus"], lyricStyle: "classic", quick: [], islandFont: "rounded",
+  theme: "doodle", widgets: ["music", "tasks", "today", "shortcuts", "note", "focus"], lyricStyle: "glow", quick: [], islandFont: "rounded",
   backdrop: "live", picturePath: "", edgeLight: true, anyPlayer: true, sounds: "brown", soundVolume: 0.4, lyricOffset: 0,
-  lightStyle: "song", lightCustom: [0xff2d78, 0x00e5ff, 0xffb03a], lightWidth: 6, lightSpeed: 1, backdropBlur: 0, pillIsland: false,
+  lightStyle: "song", lightCustom: [0xff2d78, 0x00e5ff, 0xffb03a], lightWidth: 8, lightSpeed: 1, lightSpread: 60, lightDance: true, backdropBlur: 0, pillIsland: false,
   islandSkin: "smoke", desktopMotion: false, saverMinutes: 3, saverKeepsScreenOn: false, spotifyArt: true, onlineLyrics: true,
   singAlong: false, showPet: true, showIsland: true, hotKeyName: "Ctrl+Alt+P", lastNote: "", launchAtLogin: false,
 };

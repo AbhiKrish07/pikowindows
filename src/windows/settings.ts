@@ -3,7 +3,7 @@ import { settings, set, onSettings, type LyricStyle } from "../ui/state";
 import { invoke, listen, emit } from "../ui/tauri";
 import { SOUND_PACKS, packTitle, packDetail, type SoundPack } from "../core/sound";
 
-const STYLE_NAMES: Record<LyricStyle, string> = { classic: "Classic", stars: "Stars", wall: "Wall", cinema: "Cinema", cards: "Pop-ups", bloom: "Bloom", notebook: "Notebook", tide: "Tide", widgets: "Widgets", sleeve: "Cover" };
+const STYLE_NAMES: Record<LyricStyle, string> = { glow: "Glow", classic: "Classic", stars: "Stars", wall: "Wall", cinema: "Cinema", cards: "Pop-ups", bloom: "Bloom", notebook: "Notebook", tide: "Tide", widgets: "Widgets", sleeve: "Cover" };
 const hex = (n: number) => "#" + n.toString(16).padStart(6, "0");
 
 export function startSettings() {
@@ -26,7 +26,7 @@ export function startSettings() {
       ${select("backdrop", "Behind lyrics", [["live", "See-through (live wallpaper)"], ["wallpaper", "Still wallpaper"], ["picture", "My picture"], ["cover", "Album art"]])}<button class="pill" id="pic">Choose a picture…</button>
       ${toggle("edgeLight", "Screen edge light")}${select("lightStyle", "Light colour", ["song", "sunset", "ocean", "aurora", "neon", "gold", "white", "custom"].map((v) => [v, v === "song" ? "Match the song" : v[0].toUpperCase() + v.slice(1)] as [string, string]))}
       ${settings.lightStyle === "custom" ? row("Gradient", `<span>${settings.lightCustom.map((c, i) => `<input type="color" data-c="${i}" value="${hex(c)}">`).join("")} <button class="pill" id="cadd" ${settings.lightCustom.length >= 5 ? "disabled" : ""}>+</button> <button class="pill" id="csub" ${settings.lightCustom.length <= 1 ? "disabled" : ""}>−</button></span>`) : ""}
-      ${slider("lightWidth", "Light thickness", 2, 16, 1)}${slider("lightSpeed", "Light movement", 0, 3, 0.1)}${slider("backdropBlur", "Picture blur", 0, 30, 1)}
+      ${slider("lightWidth", "Light thickness", 2, 16, 1)}${slider("lightSpread", "How far the light glows", 0, 120, 2)}${toggle("lightDance", "Light dances to the beat")}${slider("lightSpeed", "Light movement", 0, 3, 0.1)}${slider("backdropBlur", "Picture blur", 0, 30, 1)}
       <button class="pill" id="desk">Lyrics on desktop</button>${toggle("desktopMotion", "Full motion on desktop (uses more power)")}</section>
     <section><h3>Music</h3>${toggle("anyPlayer", "Show anything playing (reads Windows media controls)")}${toggle("spotifyArt", "Show Spotify cover art (downloads it from Spotify)")}${toggle("onlineLyrics", "Lyrics from lrclib.net (sends song title and artist)")}${toggle("singAlong", "Wisp sings along (lyrics above the pet)")}</section>
     <section><h3>Pet and island</h3>${toggle("showPet", "Show pet")}${toggle("showIsland", "Show island")}${toggle("pillIsland", "Island as a floating pill")}${select("islandSkin", "Island glass", [["smoke", "Smoked glass"], ["art", "Album art glass"], ["picture", "Wallpaper glass"]])}${select("islandFont", "Island font", ["rounded", "standard", "serif", "mono"].map((v) => [v, v[0].toUpperCase() + v.slice(1)] as [string, string]))}
