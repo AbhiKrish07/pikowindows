@@ -32,6 +32,39 @@ export function dueChoices(now = new Date()): [string, Date][] {
 }
 
 type Section = null | Kind;
+
+// ---- the note page editor: title above, body below, lists behave as on the Mac ----
+export function wirePage(id: string, afterBlur: () => void) {
+    const t = document.getElementById("ptitle") as HTMLInputElement | null, b = document.getElementById("pbody") as HTMLTextAreaElement | null;
+    if (!t || !b) return;
+    let timer: number | undefined;
+    const save = () => { clearTimeout(timer); timer = window.setTimeout(() => store.update(id, (i) => { i.text = t.value + "\n" + b.value; }), 250); };
+    const apply = (e: Edit | null) => { if (!e) return false; b.value = applyEdit(b.value, e); const c = e.start + e.text.length; b.setSelectionRange(c, c); save(); return true; };
+    const dateLine = () => { const pos = b.selectionStart, s = pos === 0 ? 0 : b.value.lastIndexOf("\n", pos - 1) + 1; let e = b.value.indexOf("\n", s); if (e < 0) e = b.value.length; const out = Due.normalize(b.value.slice(s, e)); if (out) { b.value = b.value.slice(0, s) + out + b.value.slice(e); b.setSelectionRange(s + out.length, s + out.length); } };
+    t.addEventListener("input", save); t.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); b.focus(); b.setSelectionRange(0, 0); } });
+    b.addEventListener("input", save);
+    b.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.isComposing) { dateLine(); const ed = e.shiftKey ? onShiftReturn(b.value, b.selectionStart) : onReturn(b.value, b.selectionStart); if (ed) { e.preventDefault(); apply(ed); } }
+      else if (e.key === " " && b.selectionStart === b.selectionEnd) { const ed = onSpace(b.value, b.selectionStart); if (ed) { e.preventDefault(); apply(ed); } }
+      else if (e.ctrlKey && e.key.toLowerCase() === "l") { e.preventDefault(); apply(toggle(OPEN, b.value, b.selectionStart)); }
+    });
+    b.addEventListener("click", () => { if (b.selectionStart !== b.selectionEnd) return; const p = b.selectionStart; for (const at of [p - 1, p]) { if (apply(tick(b.value, at))) { b.setSelectionRange(p, p); return; } } });
+    b.addEventListener("blur", () => { dateLine(); store.update(id, (i) => { i.text = t.value + "\n" + b.value; }); afterBlur(); });
+    document.querySelectorAll<HTMLElement>("[data-fmt]").forEach((x) => x.addEventListener("mousedown", (e) => { e.preventDefault(); apply(toggle(x.dataset.fmt!, b.value, b.selectionStart)); b.focus(); }));
+    set("lastNote", id);
+  }
+
+
+
+/** One note page: folder, pin, copy and delete, the title, when it was edited, the text, and list buttons. Shared with the sticky note. */
+export function pageSheet(cur: Item, plain: boolean, extraTop = "") {
+  return `<div class="tools">${extraTop}<button class="pill" data-folder="${cur.id}">${ic(SYM.folder)}${esc(cur.folder ?? "No folder")}${ic(SYM.chevron)}</button><span class="grow"></span>
+    <span class="icbtn" data-pin="${cur.id}" title="${cur.pinned ? "Unpin" : "Pin"}" style="${cur.pinned ? "color:var(--accent)" : ""}">${ic(SYM.pin)}</span><span class="icbtn" data-copy="${cur.id}" title="Copy">${ic(SYM.copy)}</span><span class="icbtn" data-del="${cur.id}" title="Delete page">${ic(SYM.trash)}</span></div>
+    <input class="ptitle" id="ptitle" placeholder="Untitled" value="${esc(itemTitle(cur) === "Untitled" ? "" : itemTitle(cur))}">
+    <div class="edited">Edited as you type · ${new Date(cur.created).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</div>
+    <textarea id="pbody" spellcheck="true" placeholder="Start writing… type [] for a checkbox">${esc(itemBody(cur))}</textarea>
+    <div class="fmt ${plain ? "plain" : ""}"><button class="pill" data-fmt="• ">${ic(SYM.bullet)}Bullet</button><button class="pill" data-fmt="${OPEN}">${ic(SYM.box)}To-do</button><button class="pill" data-fmt="## ">Heading</button></div>`;
+}
 export function startPocket() {
   let section: Section = null, query = "", addKind: Kind = "note", draft = "", taskDraft = "", noteQuery = "";
   let page: string | null = new URLSearchParams(location.hash.split("?")[1] ?? "").get("note");
@@ -88,21 +121,49 @@ export function startPocket() {
     const pages = search(store.items, noteQuery, "note");
     const cur = store.items.find((i) => i.id === page) ?? pages[0];
     if (cur) page = cur.id;
-    const folders = store.folders;
     return `<div class="notes-board"><div class="xhead"><h3>Note pages</h3><button class="pill" data-act="back">back to Wisp</button></div>
       <div class="notes-split"><div class="surface pages"><div style="display:flex;gap:6px;align-items:center"><div class="searchbar" style="flex:1;padding:5px 10px"><input id="nq" placeholder="Search notes" value="${esc(noteQuery)}"></div><span class="icbtn" data-act="newpage" title="New page">${ic(SYM.compose)}</span></div>
         <div class="sec">Pages</div><div class="pagelist">${pages.map((p) => `<div class="page ${p.id === page ? "on" : ""}" data-page="${p.id}"><b>${esc(itemTitle(p))}</b><small>${esc(itemBody(p).replace(/\n/g, " ").slice(0, 60) || "Empty page")}</small></div>`).join("")}</div>
         <button class="pill" data-act="newfolder" style="align-self:center">${ic(SYM.folderAdd)}New folder</button></div>
-      <div class="surface sheetpane" id="sheet">${cur ? `<div class="tools"><button class="pill" data-folder="${cur.id}">${ic(SYM.folder)}${esc(cur.folder ?? "No folder")}${ic(SYM.chevron)}</button><span class="grow"></span>
-          <span class="icbtn" data-pin="${cur.id}" title="${cur.pinned ? "Unpin" : "Pin"}" style="${cur.pinned ? "color:var(--accent)" : ""}">${ic(SYM.pin)}</span><span class="icbtn" data-copy="${cur.id}" title="Copy">${ic(SYM.copy)}</span><span class="icbtn" data-del="${cur.id}" title="Delete page">${ic(SYM.trash)}</span></div>
-        <input class="ptitle" id="ptitle" placeholder="Untitled" value="${esc(itemTitle(cur) === "Untitled" ? "" : itemTitle(cur))}">
-        <div class="edited">Edited as you type · ${new Date(cur.created).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</div>
-        <textarea id="pbody" spellcheck="true" placeholder="Start writing… type [] for a checkbox">${esc(itemBody(cur))}</textarea>
-        <div class="fmt"><button class="pill" data-fmt="• ">${ic(SYM.bullet)}Bullet</button><button class="pill" data-fmt="${OPEN}">${ic(SYM.box)}To-do</button><button class="pill" data-fmt="## ">Heading</button></div>` : `<div class="empty-note" style="margin:auto">No pages yet.</div>`}</div></div>${folders.length ? "" : ""}</div>`;
+      <div class="surface sheetpane" id="sheet">${cur ? sheetHTML(cur, false) : `<div class="empty-note" style="margin:auto">No pages yet.</div>`}</div></div></div>`;
   }
 
+  // ---- Studio Dark / Studio Light: a sidebar and grouped lists, as on the Mac ----
+  let studio: "home" | "today" | Kind = "home", composer = "";
+  function studioHTML() {
+    const count = (k: Kind) => store.items.filter((i) => i.kind === k).length;
+    const today = new Date().toDateString();
+    const todays = store.items.filter((i) => i.due && new Date(i.due).toDateString() === today && !i.done);
+    const nav = (id: string, label: string, sym: string, n?: number) => `<div class="snav ${studio === id ? "on" : ""}" data-studio="${id}">${ic(sym)}<span>${label}</span>${n ? `<em>${n}</em>` : ""}</div>`;
+    const row = (i: Item) => `<div class="srow" data-sopen="${i.id}">${i.kind === "reminder" ? `<span class="chk ${i.done ? "on" : ""}" data-done="${i.id}">${i.done ? SYM.boxOn : SYM.box}</span>` : ic(i.kind === "note" ? SYM.page : SYMBOL[i.kind])}
+      <span class="st">${esc(i.kind === "note" ? itemTitle(i) : i.text)}</span>${i.kind === "note" ? `<span class="sp">${esc(itemBody(i).replace(/\n/g, " ").slice(0, 90))}</span>` : ""}<span class="sd">${i.due ? new Date(i.due).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : new Date(i.created).toLocaleDateString([], { month: "short", day: "numeric" })}</span></div>`;
+    const shown = studio === "home" ? store.items : studio === "today" ? todays : store.items.filter((i) => i.kind === studio);
+    const filtered = query ? search(shown, query) : shown;
+    const groups = KINDS.map((k) => [k, filtered.filter((i) => i.kind === k)] as [Kind, Item[]]).filter(([, l]) => l.length);
+    const name = studio === "home" ? "Home" : studio === "today" ? "Today" : PLURAL[studio];
+    const cur = page ? store.items.find((i) => i.id === page) : null;
+    return `<div class="studio"><aside><div class="brand">${wispSVG("idle", 26)}<b>Piko</b></div>
+      <div class="ssearch">${ic(SYM.search)}<input id="q" placeholder="Search" value="${esc(query)}"><kbd>Ctrl K</kbd></div>
+      ${nav("home", "Home", SYM.house, store.items.length)}${nav("today", "Today", SYM.alarm, todays.length)}<div class="ssec">Pocket</div>
+      ${KINDS.map((k) => nav(k, PLURAL[k], k === "note" ? SYM.page : SYMBOL[k], count(k))).join("")}<span style="flex:1"></span>${nav("newpage", "New page", SYM.compose)}</aside>
+      <main><header><span>${cur ? esc(itemTitle(cur)) : name}</span><span style="flex:1"></span><button class="pill" data-act="theme">${ic(SYM.palette)}${THEMES.find(([t]) => t === settings.theme)?.[1]}</button><button class="pill" data-act="ambient">${ic(SYM.mic)}Ambient</button><button class="pill" data-act="settings">${ic(SYM.sliders)}Settings</button></header>
+      ${cur ? `<div class="sheetpane studio-sheet">${sheetHTML(cur, true)}</div>` : `<div class="slist"><h1>${name}</h1><div class="scount">${filtered.length} items</div>
+        ${groups.length ? groups.map(([k, l]) => `<div class="sgroup"><b>${PLURAL[k]}</b> <span>${l.length}</span></div>${l.map(row).join("")}`).join("") : `<div class="scount" style="margin-top:30px">Nothing here yet.</div>`}</div>
+        <div class="scompose"><button class="auto">Auto${ic(SYM.chevron)}</button><input id="compose" placeholder="Add a note, link, “remember …” or “remind me …”" value="${esc(composer)}"><span class="ret">↩</span></div>`}</main></div>`;
+  }
+
+  function sheetHTML(cur: Item, studioMode: boolean) { return pageSheet(cur, studioMode); }
   function render() {
     document.body.className = `sheet pocket-body theme-${settings.theme}`;
+    if (settings.theme !== "doodle") {
+      const a = document.activeElement as HTMLElement | null;
+      if (a && (a.id === "pbody" || a.id === "ptitle")) return;
+      const focusId = a?.id, pos = (a as HTMLInputElement)?.selectionStart ?? null;
+      root.className = "board studio-root"; root.innerHTML = studioHTML();
+      if (focusId) { const el = document.getElementById(focusId) as HTMLInputElement | null; if (el) { el.focus(); if (pos !== null) try { el.setSelectionRange(pos, pos); } catch { /* */ } } }
+      wireEditor(); return;
+    }
+    root.className = "board";
     const a = document.activeElement as HTMLElement | null;
     if (a && (a.id === "pbody" || a.id === "ptitle")) return; // never redraw under the writer
     const focusId = a?.id, pos = (a as HTMLInputElement)?.selectionStart ?? null;
@@ -119,26 +180,7 @@ export function startPocket() {
   const localInput = (d: Date) => { const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 
   // ---- the note page editor: title above, body below, lists behave as on the Mac ----
-  function wireEditor() {
-    const t = document.getElementById("ptitle") as HTMLInputElement | null, b = document.getElementById("pbody") as HTMLTextAreaElement | null;
-    if (!t || !b || !page) return;
-    const id = page;
-    let timer: number | undefined;
-    const save = () => { clearTimeout(timer); timer = window.setTimeout(() => store.update(id, (i) => { i.text = t.value + "\n" + b.value; }), 250); };
-    const apply = (e: Edit | null) => { if (!e) return false; b.value = applyEdit(b.value, e); const c = e.start + e.text.length; b.setSelectionRange(c, c); save(); return true; };
-    const dateLine = () => { const pos = b.selectionStart, s = pos === 0 ? 0 : b.value.lastIndexOf("\n", pos - 1) + 1; let e = b.value.indexOf("\n", s); if (e < 0) e = b.value.length; const out = Due.normalize(b.value.slice(s, e)); if (out) { b.value = b.value.slice(0, s) + out + b.value.slice(e); b.setSelectionRange(s + out.length, s + out.length); } };
-    t.addEventListener("input", save); t.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); b.focus(); b.setSelectionRange(0, 0); } });
-    b.addEventListener("input", save);
-    b.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.isComposing) { dateLine(); const ed = e.shiftKey ? onShiftReturn(b.value, b.selectionStart) : onReturn(b.value, b.selectionStart); if (ed) { e.preventDefault(); apply(ed); } }
-      else if (e.key === " " && b.selectionStart === b.selectionEnd) { const ed = onSpace(b.value, b.selectionStart); if (ed) { e.preventDefault(); apply(ed); } }
-      else if (e.ctrlKey && e.key.toLowerCase() === "l") { e.preventDefault(); apply(toggle(OPEN, b.value, b.selectionStart)); }
-    });
-    b.addEventListener("click", () => { if (b.selectionStart !== b.selectionEnd) return; const p = b.selectionStart; for (const at of [p - 1, p]) { if (apply(tick(b.value, at))) { b.setSelectionRange(p, p); return; } } });
-    b.addEventListener("blur", () => { dateLine(); store.update(id, (i) => { i.text = t.value + "\n" + b.value; }); setTimeout(render, 0); });
-    document.querySelectorAll<HTMLElement>("[data-fmt]").forEach((x) => x.addEventListener("mousedown", (e) => { e.preventDefault(); apply(toggle(x.dataset.fmt!, b.value, b.selectionStart)); b.focus(); }));
-    set("lastNote", id);
-  }
+  function wireEditor() { if (page) wirePage(page, () => setTimeout(render, 0)); }
 
   function menu(x: number, y: number, entries: [string, () => void][]) {
     document.querySelector(".drop-menu")?.remove(); const m = document.createElement("div"); m.className = "drop-menu";
@@ -182,22 +224,29 @@ export function startPocket() {
       case "theme": return menu(e.clientX, e.clientY + 10, THEMES.map(([n, l]): [string, () => void] => [l, () => set("theme", n)]));
       case "ambient": invoke("open_window", { kind: "ambient" }); return;
       case "settings": case "choose": invoke("open_window", { kind: "settings" }); return;
-      case "back": section = null; page = null; store.pruneEmptyNotes(); render(); return;
+      case "back": section = null; page = null; studio = studio; store.pruneEmptyNotes(); render(); return;
       case "newpage": { const n = newItem("note", ""); store.add(n); page = n.id; render(); (document.getElementById("ptitle") as HTMLInputElement | null)?.focus(); return; }
       case "newfolder": { const n = window.prompt("Folder name"); if (n && page) store.update(page, (i) => { i.folder = n; }); return; }
       case "add": addItem(); return;
       case "files": { const p = await invoke<string[] | null>("pick_files", {}); p?.forEach((x) => store.add(newItem("file", x.split(/[\\/]/).pop()!, { path: x }))); return; }
     }
+    const sv = g("data-studio"), so = g("data-sopen");
+    if (sv) { const id = sv.dataset.studio!; if (id === "newpage") { const n = newItem("note", ""); store.add(n); page = n.id; } else { studio = id as any; page = null; store.pruneEmptyNotes(); } render(); return; }
+    if (so && !done) { const it = store.items.find((i) => i.id === so.dataset.sopen); if (it?.kind === "note") { page = it.id; render(); } else if (it) navigator.clipboard?.writeText(it.text); return; }
     if (v && !t.closest("button")) { section = v.dataset.v === "routines" ? null : (v.dataset.v as Kind); query = ""; render(); }
   });
   root.addEventListener("input", (e) => {
     const t = e.target as HTMLInputElement;
-    if (t.id === "add") draft = t.value; if (t.matches("[data-taskentry]")) taskDraft = t.value;
+    if (t.id === "add") draft = t.value; if (t.id === "compose") composer = t.value; if (t.matches("[data-taskentry]")) taskDraft = t.value;
     if (t.id === "q") { query = t.value; render(); } if (t.id === "nq") { noteQuery = t.value; render(); }
   });
   root.addEventListener("keydown", (e) => {
     const t = e.target as HTMLInputElement;
     if (t.id === "add" && e.key === "Enter") addItem();
+    if (t.id === "compose" && e.key === "Enter" && t.value.trim()) { const c = parseCapture(t.value);
+      if (c.type === "reminder") store.add(newItem("reminder", c.text, { due: c.date.getTime() })); else if (c.type === "link" || c.type === "memory" || c.type === "note") store.add(newItem(c.type, c.text)); else if (c.type === "reminderNeedsTime") { emit("say", { text: "Add a time, like “in 10 min”", seconds: 3 }); return; }
+      composer = ""; emit("saved"); render(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); (document.getElementById("q") as HTMLInputElement | null)?.focus(); }
     if (t.matches("[data-taskentry]") && e.key === "Enter" && t.value.trim()) {
       let ln = "☐ " + t.value.trim(); ln = Due.normalize(ln) ?? ln;
       const pageItem = store.items.find((i) => i.kind === "note" && itemTitle(i) === "Tasks");

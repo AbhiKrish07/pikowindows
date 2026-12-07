@@ -269,3 +269,70 @@ body.theme-midnight .cap2 .tag { background: rgba(255,255,255,.12); }
 .chk svg, .icbtn svg, .pill svg, .opt svg { width: 1em; height: 1em; }
 .chk svg:not([fill="none"]), .ic svg:not([fill="none"]) { fill: currentColor; }
 .titem .chk { font-size: 16px; margin-top: 1px; }
+
+/* ===== Island, matched to the Mac previews ===== */
+.island.glassy .glass { background: linear-gradient(180deg, rgba(22,22,24,.94), rgba(46,44,46,.92)); }
+.toolbar { padding: 8px 18px 0; gap: 6px; } .toolbar .icon { font-size: 17px; min-width: 30px; min-height: 30px; border-radius: 9px; }
+.toolbar .icon.active { background: rgba(255,255,255,.16); }
+.tile { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 10px; }
+.tile h4 { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+.music-w .meta .title { font-size: 15px; font-weight: 700; } .music-w .meta .sub { font-size: 13px; }
+.appbadge { position: absolute; right: 6px; bottom: 6px; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.appbadge svg { width: 14px; height: 14px; }
+.appu { align-items: center; font-size: 13px; margin: 5px 0; } .appu .aic { width: 18px; height: 18px; border-radius: 4px; flex: none; } .appu .aic:not([src]) { visibility: hidden; }
+.appu .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+.meter2 { margin: 2px 0 6px; font-size: 12px; } .meter2 .top { display: flex; justify-content: space-between; } .meter2 b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.meter2 .bar { height: 3px; border-radius: 2px; background: rgba(255,255,255,.16); margin-top: 3px; overflow: hidden; } .meter2 .bar i { display: block; height: 100%; background: #fff; border-radius: 2px; }
+.quick-grid { grid-template-columns: repeat(3, 56px); gap: 8px 10px; } .quick-grid .q { width: 56px; font-size: 10px; }
+.quick-grid .q .face { width: 48px; height: 48px; border-radius: 12px; } .quick-grid .add .face { background: rgba(255,255,255,.14); } .quick-grid .add .face svg { width: 20px; height: 20px; }
+.focus-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: rgba(91,108,240,.28); color: #a9b4ff; }
+.focus-pill svg { width: 14px; height: 14px; fill: currentColor; }
+.focus-w .time { font-size: 32px; font-weight: 800; letter-spacing: .5px; } .focus-w .go { width: 40px; height: 40px; background: #232a52; } .focus-w .go svg { width: 16px; height: 16px; fill: #fff; }
+.field { font-size: 14px; padding: 10px 12px; } textarea.field[data-thought] { min-height: 56px; }
+.agenda .t { font-size: 13px; } .agenda .when { font-size: 11px; }
+.tile .small, .tile .tiny { font-size: 12px; }
+.aic.mono { display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:#fff; width:18px; height:18px; border-radius:5px; }
+
+/* ===== Studio workspace (Studio Dark / Studio Light) ===== */
+.board.studio-root { padding: 0; }
+.studio { display: flex; height: 100vh; font-family: var(--font); }
+.studio aside { width: 230px; flex: none; padding: 20px 10px 14px; display: flex; flex-direction: column; gap: 2px; background: color-mix(in srgb, var(--ink) 5%, var(--bg)); border-right: 1px solid var(--line); }
+body.theme-midnight .studio aside { background: #262628; }
+.studio .brand { display: flex; align-items: center; gap: 8px; padding: 4px 10px 12px; font-size: 15px; }
+.ssearch { display: flex; align-items: center; gap: 8px; padding: 6px 10px; margin-bottom: 8px; border-radius: 8px; border: 1px solid var(--line); color: var(--soft); }
+.ssearch input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: 14px var(--font); }
+.ssearch kbd { font: 11px var(--font); color: var(--soft); }
+.snav { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; font-size: 15px; color: var(--ink); cursor: pointer; }
+.snav .ic { color: var(--soft); font-size: 16px; } .snav em { margin-left: auto; font-style: normal; font-size: 12px; color: var(--soft); }
+.snav.on { background: color-mix(in srgb, var(--ink) 10%, transparent); } .snav:hover:not(.on) { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.ssec { font-size: 12px; color: var(--soft); padding: 14px 10px 4px; }
+.studio main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.studio header { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 20px; border-bottom: 1px solid var(--line); font-size: 16px; }
+.studio header .pill { border-radius: 7px; font-family: var(--font); }
+.slist { flex: 1; overflow: auto; padding: 26px 34px 10px; }
+.slist h1 { font-size: 34px; margin: 0; font-weight: 700; } .scount { color: var(--soft); font-size: 14px; margin: 2px 0 18px; }
+.sgroup { margin: 12px 0 2px; padding: 9px 12px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 5%, transparent); font-size: 14px; } .sgroup span { color: var(--soft); }
+.srow { display: flex; align-items: center; gap: 12px; padding: 12px; border-bottom: 1px solid var(--line); font-size: 16px; cursor: pointer; }
+.srow .ic, .srow .chk { color: var(--soft); font-size: 16px; } .srow .st { white-space: nowrap; } .srow .sp { color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.srow .sd { margin-left: auto; color: var(--soft); font-size: 13px; white-space: nowrap; } .srow:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.scompose { margin: 12px 34px 18px; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.scompose .auto { display: inline-flex; align-items: center; gap: 4px; font: 600 14px var(--font); color: var(--ink); padding-right: 10px; border-right: 1px solid var(--line); } .scompose .auto .ic { font-size: 10px; }
+.scompose input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--ink); font: 16px var(--font); } .scompose .ret { color: var(--soft); }
+.studio-sheet { padding: 18px 34px; } body:not(.theme-doodle) .sheetpane .ptitle { font-family: var(--font); font-weight: 800; }
+body:not(.theme-doodle) .sheetpane textarea { font-family: var(--font); font-size: 17px; }
+.fmt.plain .pill, .plainpill { border: 0; background: transparent; font-weight: 700; }
+body:not(.theme-doodle) .pill { font-family: var(--font); }
+/* Sticky note (as on the Mac: page menu, then the page) */
+.sticky2 { height: 100vh; box-sizing: border-box; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.sticky2 .sheetpane { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.sticky2 .top { display: flex; align-items: center; gap: 8px; }
+.pagepick { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(0,0,0,.08); font: 15px var(--font); color: var(--ink); cursor: pointer; max-width: 70%; }
+.pagepick span:not(.ic) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.theme-doodle .sticky2 { background: var(--panel); }
+
+/* Ambient controls, as on the Mac */
+.picker { background: rgba(0,0,0,.55); padding: 4px; gap: 2px; } .picker button { font-size: 12px; font-weight: 700; padding: 6px 11px; color: #fff; } .picker button.on { background: #fff; color: #000; }
+.amb-top .pill { background: rgba(255,255,255,.16); border: 0; border-radius: 6px; padding: 5px 10px; font-size: 12px; } .amb-top .round { background: rgba(255,255,255,.14); }
+.transport.rt { gap: 10px; } .transport.rt .icon { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.12); font-size: 15px; } .transport.rt .icon.big { width: 42px; height: 42px; font-size: 18px; }
+.np.mini { background: rgba(10,10,12,.62); border-radius: 14px; padding: 10px 14px 10px 10px; } .np.mini img { width: 46px; height: 46px; border-radius: 8px; } .np.mini .np-t b { font-size: 14px; } .np.mini .np-t span { font-size: 12px; }
+.np.mini .transport.rt .icon { width: 32px; height: 32px; } .np.mini .transport.rt .icon.big { width: 36px; height: 36px; }

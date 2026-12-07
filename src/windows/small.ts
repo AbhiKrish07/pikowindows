@@ -81,24 +81,45 @@ export function startCapture() {
   listen("focus-capture", () => t.focus());
 }
 
-// ---------- Sticky note ----------
-export function startSticky() {
-  theme(); onSettings(() => { theme(); });
-  document.body.innerHTML = `<div class="sticky surface" style="margin:8px;height:calc(100% - 16px);box-sizing:border-box"><div class="row"><select class="pill" id="pg" aria-label="Page"></select><span class="grow"></span><button class="icbtn" id="exp" title="Open in the pocket" aria-label="Open in the pocket">${ic(SYM.expand)}</button><button class="x-btn" id="x" title="Close (esc)" aria-label="Close note">${ic(SYM.close)}</button></div><div id="ed" style="flex:1;min-height:0"></div></div>`;
-  const sel = document.getElementById("pg") as HTMLSelectElement, ed = document.getElementById("ed")!;
+// ---------- Sticky note (as on the Mac: a page menu, then the page itself) ----------
+export async function startSticky() {
+  const { pageSheet, wirePage } = await import("./pocket");
   let current: string | null = q().get("note") ?? (settings.lastNote || null);
-  const close = () => { invoke("close_window", { kind: "sticky" }); store.pruneEmptyNotes(); };
-  const show = (adding = "") => {
-    const pages = search(store.items, "", "note"); let page: Item | undefined = pages.find((p) => p.id === current);
-    sel.innerHTML = pages.map((p) => `<option value="${p.id}" ${p.id === current ? "selected" : ""}>${esc(itemTitle(p))}</option>`).join("") + `<option value="__new">New page</option>`;
-    if (!page) { page = pages[0]; current = page?.id ?? null; if (!page) { const n = newItem("note", ""); store.add(n); current = n.id; page = n; } }
+  const close = () => { store.pruneEmptyNotes(); invoke("close_window", { kind: "sticky" }); };
+  const draw = (adding = "") => {
+    document.body.className = `sheet theme-${settings.theme}`;
+    const a = document.activeElement as HTMLElement | null; if (a && (a.id === "pbody" || a.id === "ptitle") && !adding) return;
+    const pages = search(store.items, "", "note");
+    let page = pages.find((p) => p.id === current) ?? pages[0];
+    if (!page) { page = newItem("note", ""); store.add(page); }
+    current = page.id;
     if (adding) store.update(page.id, (i) => { i.text = i.text + (i.text && !i.text.endsWith("\n") ? "\n" : "") + adding; });
-    const fresh = store.items.find((i) => i.id === page!.id)!; const ta = mountEditor(ed, fresh, true); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    page = store.items.find((i) => i.id === current)!;
+    document.body.innerHTML = `<div class="sticky2"><div class="top"><button class="pagepick" id="pick">${ic(SYM.page)}<span>${esc(itemTitle(page))}</span>${ic(SYM.chevron)}</button><span style="flex:1"></span>
+      <span class="icbtn" id="exp" title="Open in the pocket">${ic(SYM.expand)}</span><span class="icbtn" id="x" title="Close (esc)">${ic(SYM.close)}</span></div>
+      <div class="sheetpane" style="flex:1;display:flex;flex-direction:column;gap:6px">${pageSheet(page, true)}</div></div>`;
+    wirePage(page.id, () => {});
+    const b = document.getElementById("pbody") as HTMLTextAreaElement; b.focus(); b.setSelectionRange(b.value.length, b.value.length);
   };
-  sel.onchange = () => { if (sel.value === "__new") { const n = newItem("note", ""); store.add(n); current = n.id; } else current = sel.value; show(); };
-  document.getElementById("x")!.onclick = close; document.getElementById("exp")!.onclick = () => { invoke("open_window", { kind: "pocket", note: current }); close(); };
+  const menu = (x: number, y: number, entries: [string, () => void][]) => {
+    document.querySelector(".drop-menu")?.remove(); const m = document.createElement("div"); m.className = "drop-menu"; m.style.left = x + "px"; m.style.top = y + "px";
+    for (const [l, f] of entries) { const d = document.createElement("div"); d.textContent = l; d.onclick = () => { m.remove(); f(); }; m.append(d); }
+    document.body.append(m); setTimeout(() => addEventListener("click", () => m.remove(), { once: true }), 0);
+  };
+  document.addEventListener("click", (e) => {
+    const t = e.target as HTMLElement, g = (s2: string) => t.closest<HTMLElement>(s2);
+    if (g("#x")) return close();
+    if (g("#exp")) { invoke("open_window", { kind: "pocket", note: current }); return close(); }
+    if (g("#pick")) { const r = g("#pick")!.getBoundingClientRect(); return menu(r.left, r.bottom + 4, [...search(store.items, "", "note").map((p): [string, () => void] => [itemTitle(p), () => { current = p.id; draw(); }]), ["New page", () => { const n = newItem("note", ""); store.add(n); current = n.id; draw(); }]]); }
+    const pin = g("[data-pin]"), cp = g("[data-copy]"), del = g("[data-del]"), folder = g("[data-folder]");
+    if (pin) store.update(pin.dataset.pin!, (i) => { i.pinned = !i.pinned; });
+    if (cp) { const it = store.items.find((i) => i.id === cp.dataset.copy); if (it) navigator.clipboard?.writeText(it.text); }
+    if (del) { store.remove(del.dataset.del!); current = null; draw(); }
+    if (folder) { const r = folder.getBoundingClientRect(), id = folder.dataset.folder!; menu(r.left, r.bottom + 4, [["No folder", () => store.update(id, (i) => { i.folder = null; })], ...store.folders.map((f): [string, () => void] => [f, () => store.update(id, (i) => { i.folder = f; })]), ["New folder…", () => { const n = window.prompt("Folder name"); if (n) store.update(id, (i) => { i.folder = n; }); }]]); }
+  });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
-  show(q().get("adding") ?? "");
-  listen("window-params", () => { current = q().get("note") ?? current; show(q().get("adding") ?? ""); });
-  void palette; void state; void set;
+  onSettings(() => draw());
+  draw(q().get("adding") ?? "");
+  listen("window-params", () => { current = q().get("note") ?? current; draw(q().get("adding") ?? ""); });
+  void palette; void state; void set; void mountEditor;
 }

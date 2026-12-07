@@ -193,25 +193,32 @@ function drawMiniWisp(ctx: CanvasRenderingContext2D, x: number, y: number, size:
   for (const ex of [46, 64]) { if (awake) { ctx.moveTo(ex, 65.5); ctx.lineTo(ex, 71.5); } else { ctx.moveTo(ex - 4, 70); ctx.lineTo(ex + 4, 70); } } ctx.stroke(); ctx.restore();
 }
 
-// ---- Pop-ups: every verse arrives as a different little piece of interface ----
+// ---- Pop-ups: the last verse as a sent message, the current one as a little piece of interface ----
 function cards(ctx: CanvasRenderingContext2D, st: Stage) {
   const { W, H, song, time } = st; const now = song.line(time); if (now === null) return;
-  const list = now > 0 ? [now - 1, now] : [now]; let y = H * 0.5 - (list.length === 2 ? 130 : 60);
-  for (const i of list) {
-    const cur = i === now, k = cur ? spring((time - song.lines[i].time) / 0.48) : 1, sc = (cur ? 1 : 0.72) * (cur ? Math.min(1.08, 0.5 + 0.5 * k) : 1);
-    const text0 = song.lines[i].text, variant = i % 5, font = `600 ${cur ? 30 : 30}px ${FONT}`, maxW = Math.min(W * 0.5, 640);
-    const verse = rows(ctx, text0, font, maxW - 80), h = verse.length * 38 + 56, w = maxW;
-    ctx.save(); ctx.globalAlpha = cur ? Math.min(1, k) : 0.5; ctx.translate(W / 2, y + h / 2 + (cur ? (1 - Math.min(1, k)) * 120 : 0)); ctx.scale(sc, sc);
-    ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
-    if (variant === 0) { rrect(ctx, -w / 2, -h / 2, w, h, 28); ctx.fillStyle = "#2f8cff"; ctx.fill(); }                           // message bubble
-    else if (variant === 1) { rrect(ctx, -w / 2, -h / 2, w, h, 22); ctx.fillStyle = "rgba(40,40,46,.92)"; ctx.fill(); ctx.shadowColor = "transparent"; text(ctx, "Piko", -w / 2 + 22, -h / 2 + 22, `600 13px ${FONT}`, "rgba(255,255,255,.6)", "left", "middle"); }  // notification
-    else if (variant === 2) { rrect(ctx, -w / 2, -h / 2, w, h, h / 2 > 60 ? 28 : h / 2); ctx.fillStyle = "rgba(255,255,255,.95)"; ctx.fill(); }  // search field
-    else if (variant === 3) { rrect(ctx, -w / 2, -h / 2, w, h, 18); ctx.fillStyle = st.card; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.25)"; ctx.lineWidth = 1.5; ctx.stroke(); }   // song card
-    else { ctx.rotate(((noise(i) - 0.5) * 6 * Math.PI) / 180); rrect(ctx, -w / 2, -h / 2, w, h, 6); ctx.fillStyle = "#ffe36e"; ctx.fill(); }             // sticky note
-    ctx.shadowColor = "transparent";
-    const dark = variant === 2 || variant === 4; verse.forEach((r, n) => text(ctx, r, 0, -h / 2 + (variant === 1 ? 54 : 38) + n * 38, font, dark ? "#1b2440" : "#fff", "center", "middle"));
-    ctx.restore(); y += h * (cur ? 0.7 : 1) + 24;
+  const k = spring((time - song.lines[now].time) / 0.48);
+  if (now > 0) {
+    // The previous verse, already sent: a soft bubble, up and to the right.
+    const font = `700 ${Math.min(W / 60, 22)}px ${FONT}`; ctx.font = font; const t = song.lines[now - 1].text;
+    const w = Math.min(ctx.measureText(t).width + 32, W * 0.4), h = 44, x = W / 2 + W * 0.15 - w / 2, y = H / 2 - 140 - (1 - Math.min(1, k)) * -60;
+    ctx.globalAlpha = 0.85; rrect(ctx, x, y, w, h, 22); ctx.fillStyle = st.card; ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); text(ctx, t, x + w / 2, y + h / 2 + 1, font, "rgba(255,255,255,.75)", "center", "middle"); ctx.restore();
+    text(ctx, "Read", x + w - 10, y + h + 12, `600 10px ${FONT}`, "rgba(255,255,255,.45)", "right", "middle"); ctx.globalAlpha = 1;
   }
+  const variant = now % 3, font = `800 ${Math.min(W / 42, 30)}px ${FONT}`, w = Math.min(W * 0.44, 520), lines = rows(ctx, song.lines[now].text, font, w - 110), lh = Math.min(W / 42, 30) * 1.15, h = 62 + lines.length * lh;
+  const x = W / 2 - w / 2, y = H / 2 - h / 2 + 20;
+  ctx.save(); ctx.globalAlpha = Math.min(1, k); ctx.translate(W / 2, y + h / 2 + (1 - Math.min(1, k)) * 80); const sc = 0.6 + 0.4 * k; ctx.scale(sc, sc); ctx.translate(-W / 2, -(y + h / 2));
+  ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
+  rrect(ctx, x, y, w, h, 20); ctx.fillStyle = variant === 2 ? st.card : "#141414"; ctx.fill(); ctx.shadowColor = "transparent";
+  ctx.strokeStyle = "rgba(255,255,255,.16)"; ctx.lineWidth = 1; ctx.stroke();
+  const header = variant === 0 ? `Send to ${st.artist || "Wisp"}` : variant === 1 ? "Now singing" : st.title;
+  text(ctx, header, x + 18, y + 26, `500 13px ${FONT}`, "rgba(255,255,255,.6)", "left", "middle");
+  lines.forEach((r, n) => text(ctx, r, x + 18, y + 44 + n * lh, font, "#fff", "left", "top"));
+  // The action on the right: an arrow in a ring, coloured by the cover.
+  const cx = x + w - 38, cy = y + h / 2 - 6; ctx.strokeStyle = st.glow; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(cx, cy, 15, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - 7, cy); ctx.lineTo(cx + 7, cy); ctx.moveTo(cx + 2, cy - 5); ctx.lineTo(cx + 7, cy); ctx.lineTo(cx + 2, cy + 5); ctx.stroke();
+  text(ctx, variant === 0 ? "Hold" : variant === 1 ? "Next" : "Play", cx, cy + 27, `500 11px ${FONT}`, "rgba(255,255,255,.7)", "center", "middle");
+  ctx.restore();
 }
 
 // ---- Widgets: the verse as a home-screen widget over the cover ----

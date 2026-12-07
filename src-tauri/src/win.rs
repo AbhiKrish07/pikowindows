@@ -76,6 +76,38 @@ pub fn behind_desktop_icons(w: &WebviewWindow) {
     }
 }
 
+/// A file's or app's large icon, read with SHGetFileInfo and encoded as PNG.
+pub fn icon_png(path: &str) -> Option<Vec<u8>> {
+    use windows::Win32::Graphics::Gdi::{CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS};
+    use windows::Win32::UI::Shell::{SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON};
+    use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
+    com();
+    unsafe {
+        let mut info = SHFILEINFOW::default();
+        let wide: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
+        if SHGetFileInfoW(PCWSTR(wide.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(0), Some(&mut info), std::mem::size_of::<SHFILEINFOW>() as u32, SHGFI_ICON | SHGFI_LARGEICON) == 0 || info.hIcon.is_invalid() { return None; }
+        let mut ii = ICONINFO::default();
+        let ok = GetIconInfo(info.hIcon, &mut ii).is_ok();
+        let _ = DestroyIcon(info.hIcon);
+        if !ok { return None; }
+        let mut bm = BITMAP::default();
+        GetObjectW(ii.hbmColor, std::mem::size_of::<BITMAP>() as i32, Some(&mut bm as *mut BITMAP as _));
+        let (w, h) = (bm.bmWidth.max(1), bm.bmHeight.max(1));
+        let mut bi = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, biCompression: BI_RGB.0, ..Default::default() }, ..Default::default() };
+        let mut px = vec![0u8; (w * h * 4) as usize];
+        let dc = CreateCompatibleDC(None);
+        let got = GetDIBits(dc, ii.hbmColor, 0, h as u32, Some(px.as_mut_ptr() as _), &mut bi, DIB_RGB_COLORS);
+        let _ = DeleteDC(dc); let _ = DeleteObject(ii.hbmColor); let _ = DeleteObject(ii.hbmMask);
+        if got == 0 { return None; }
+        let has_alpha = px.chunks(4).any(|c| c[3] != 0);
+        for c in px.chunks_mut(4) { c.swap(0, 2); if !has_alpha { c[3] = 255; } }
+        let mut out = Vec::new();
+        { let mut enc = png::Encoder::new(&mut out, w as u32, h as u32); enc.set_color(png::ColorType::Rgba); enc.set_depth(png::BitDepth::Eight);
+          let mut wr = enc.write_header().ok()?; wr.write_image_data(&px).ok()?; }
+        Some(out)
+    }
+}
+
 pub fn wallpaper_path() -> Option<String> {
     let mut buf = [0u16; 520];
     unsafe { SystemParametersInfoW(SPI_GETDESKWALLPAPER, buf.len() as u32, Some(buf.as_mut_ptr() as _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)).ok()?; }

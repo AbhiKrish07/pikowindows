@@ -98,8 +98,16 @@ fn data_url(path: &str) -> Option<String> {
     let m = app.autolaunch();
     if on { m.enable() } else { m.disable() }.map_err(|e| e.to_string())
 }
-/// App icons for quick access. Not done yet: the page shows a plain tile instead.
-#[tauri::command] pub fn file_icon(_path: String) -> Option<String> { None }
+static ICONS: Mutex<Option<std::collections::HashMap<String, Option<String>>>> = Mutex::new(None);
+/// The icon Windows shows for a file or app, as a PNG data address. Remembered, as lookups are slow.
+#[tauri::command] pub async fn file_icon(path: String) -> Option<String> {
+    if let Some(known) = ICONS.lock().unwrap().get_or_insert_with(Default::default).get(&path) { return known.clone(); }
+    let p = path.clone();
+    let out = tauri::async_runtime::spawn_blocking(move || crate::platform::icon_png(&p)).await.ok().flatten()
+        .map(|bytes| format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)));
+    ICONS.lock().unwrap().get_or_insert_with(Default::default).insert(path, out.clone());
+    out
+}
 
 static SYS: Mutex<Option<sysinfo::System>> = Mutex::new(None);
 /// Per-process load since the previous call, plus totals. The page groups processes into apps.
