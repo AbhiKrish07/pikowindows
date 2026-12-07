@@ -1,5 +1,7 @@
 name: Build Windows installer
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -17,3 +19,14 @@ jobs:
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/msi/*.msi
+      - name: Publish a download page (GitHub Release)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          name: Piko for Windows 0.1.${{ github.run_number }}
+          make_latest: true
+          body: |
+            **Download `Piko_0.1.0_x64-setup.exe` below and double-click it.**
+            Windows may say "Windows protected your PC": click More info, then Run anyway.
+          files: src-tauri/target/release/bundle/nsis/*.exe
