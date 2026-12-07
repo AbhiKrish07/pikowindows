@@ -115,14 +115,13 @@ pub async fn open_window(app: AppHandle, kind: String, saver: Option<bool>, note
             }
             "desktop" => {
                 let w = overlay(build(&app, label, &hash)).position(mx, my).inner_size(mw, mh).focused(false).build()?;
-                let _ = w.set_ignore_cursor_events(true);
+                crate::platform::click_through(&w);
                 crate::platform::behind_desktop_icons(&w);
                 w
             }
             "desklight" => {
                 let w = overlay(build(&app, label, &hash)).position(mx, my).inner_size(mw, mh).always_on_top(true).focused(false).build()?;
-                let _ = w.set_ignore_cursor_events(true);
-                crate::platform::no_activate(&w, true);
+                crate::platform::click_through(&w);
                 w
             }
             _ => return Err(tauri::Error::WindowNotFound),
@@ -131,7 +130,7 @@ pub async fn open_window(app: AppHandle, kind: String, saver: Option<bool>, note
     let handle = app.clone();
     let lbl = label.to_string();
     r.on_window_event(move |e| if let WindowEvent::Destroyed = e { closed(&handle, &lbl); });
-    if label == "capture" || label == "sticky" { let _ = app.global_shortcut().register("Escape"); }
+    if label == "capture" || label == "sticky" || label == "ambient" { let _ = app.global_shortcut().register("Escape"); }
     Ok(())
 }
 
@@ -142,12 +141,10 @@ fn closed(app: &AppHandle, label: &str) {
             let show = crate::data::settings_read().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|s| s.get("showIsland")?.as_bool()).unwrap_or(true);
             if let Some(i) = ensure(app, "island") { if show { let _ = i.show(); } let _ = i.set_always_on_top(true); }
         }
-        "capture" | "sticky" => {
-            if ensure(app, "capture").is_none() || ensure(app, "sticky").is_none() {
-                if ensure(app, "capture").is_none() && ensure(app, "sticky").is_none() { let _ = app.global_shortcut().unregister("Escape"); }
-            }
-        }
         _ => {}
+    }
+    if ["capture", "sticky", "ambient"].contains(&label) && ["capture", "sticky", "ambient"].iter().all(|l| *l == label || ensure(app, l).is_none()) {
+        let _ = app.global_shortcut().unregister("Escape");
     }
 }
 
@@ -155,14 +152,14 @@ fn closed(app: &AppHandle, label: &str) {
 
 /// Escape closes capture and the sticky note even when another app has the keyboard.
 pub fn escape(app: &AppHandle) {
-    for l in ["capture", "sticky"] { if let Some(w) = ensure(app, l) { let _ = w.destroy(); return; } }
+    for l in ["capture", "sticky", "ambient"] { if let Some(w) = ensure(app, l) { let _ = w.destroy(); return; } }
 }
 
 #[tauri::command]
 pub async fn island_resize(app: AppHandle, width: f64, height: f64, activatable: bool, gap: f64) {
     let Some(w) = ensure(&app, "island") else { return };
     let (x, y, mw, _, _) = monitor_rect(&app);
-    let _ = w.set_size(LogicalSize::new(width, height));
+    let _ = w.set_size(LogicalSize::new(width, height.max(1.0)));
     let _ = w.set_position(LogicalPosition::new(x + (mw - width) / 2.0, y + gap));
     crate::platform::no_activate(&w, !activatable);
     if activatable { let _ = w.set_focus(); }

@@ -62,7 +62,7 @@ function layout(shrinkNow = false) {
   const s = size();
   const activatable = mode === "open";
   const pill = settings.pillIsland;
-  const outer = { w: s.w, h: s.h + (mode === "closed" && !pill ? 12 : 0) };
+  const outer = { w: s.w, h: s.h };
   invoke("island_resize", { width: outer.w, height: outer.h, activatable, gap: pill ? 6 : 0 });
   root.style.width = s.w + "px"; root.style.height = s.h + "px";
   void shrinkNow; clearTimeout(fitTimer);
@@ -79,7 +79,7 @@ function setMode(next: Mode, nextTab?: Tab) {
   // The window is big enough for both shapes while the shape animates, then fits the new one.
   if (old !== next) {
     const prev = { w: parseFloat(root.style.width) || 200, h: parseFloat(root.style.height) || TOP };
-    invoke("island_resize", { width: Math.max(grow.w, prev.w), height: Math.max(grow.h, prev.h) + 12, activatable: next === "open", gap: settings.pillIsland ? 6 : 0 });
+    invoke("island_resize", { width: Math.max(grow.w, prev.w), height: Math.max(grow.h, prev.h), activatable: next === "open", gap: settings.pillIsland ? 6 : 0 });
     root.style.width = grow.w + "px"; root.style.height = grow.h + "px";
     clearTimeout(fitTimer); fitTimer = window.setTimeout(() => layout(), 450);
   }

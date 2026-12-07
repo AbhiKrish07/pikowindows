@@ -42,6 +42,19 @@ pub fn no_activate(w: &WebviewWindow, on: bool) {
     }
 }
 
+/// Mouse clicks pass straight through to whatever is underneath, and the window never takes focus.
+pub fn click_through(w: &WebviewWindow) {
+    let _ = w.set_ignore_cursor_events(true);
+    let Some(h) = hwnd_of(w) else { return };
+    unsafe {
+        let style = GetWindowLongPtrW(h, GWL_EXSTYLE);
+        SetWindowLongPtrW(h, GWL_EXSTYLE, style | (WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize);
+    }
+    // WebView2 can reset this when it first shows, so it is applied again a moment later.
+    let w2 = w.clone();
+    std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(600)); let _ = w2.set_ignore_cursor_events(true); });
+}
+
 unsafe extern "system" fn find_worker(top: HWND, out: LPARAM) -> BOOL {
     if FindWindowExW(top, HWND::default(), w!("SHELLDLL_DefView"), PCWSTR::null()).map(|h| !h.is_invalid()).unwrap_or(false) {
         if let Ok(worker) = FindWindowExW(HWND::default(), top, w!("WorkerW"), PCWSTR::null()) { *(out.0 as *mut HWND) = worker; }

@@ -10,6 +10,7 @@ use tauri::{AppHandle, WebviewWindow};
     pub fn start(_: AppHandle) {}
     pub fn no_activate(_: &WebviewWindow, _: bool) {}
     pub fn behind_desktop_icons(_: &WebviewWindow) {}
+    pub fn click_through(w: &WebviewWindow) { let _ = w.set_ignore_cursor_events(true); }
     pub fn wallpaper_path() -> Option<String> { None }
     pub fn visible_window_pids() -> Vec<u32> { vec![] }
     pub fn battery() -> (Option<f64>, bool) { (None, false) }
@@ -31,7 +32,7 @@ use tauri::{AppHandle, WebviewWindow};
     pub fn toast_cancel(_: &str) {}
 }
 
-pub use imp::{battery, behind_desktop_icons, early_init, no_activate, start, visible_window_pids, wallpaper_path, work_area};
+pub use imp::{battery, behind_desktop_icons, click_through, early_init, no_activate, start, visible_window_pids, wallpaper_path, work_area};
 
 #[tauri::command] pub fn media_get() -> Option<Value> { imp::media_get() }
 #[tauri::command] pub async fn media_control(action: String) { tauri::async_runtime::spawn_blocking(move || imp::media_control(&action)).await.ok(); }

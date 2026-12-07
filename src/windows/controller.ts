@@ -173,7 +173,7 @@ function menuSpec() {
   return [
     item("playpause", "⏯ Play / Pause"), item("next", "⏭ Next Track"), item("previous", "⏮ Previous Track"), sep,
     item("capture", `Capture  ${settings.hotKeyName}`), item("lastnote", "Edit Last Note  Ctrl+Alt+O"), item("pocket", "Open Pocket"),
-    item("ambient", "Ambient Mode"), item("desktop", desktopOn ? "Stop Lyrics on Desktop" : "Lyrics on Desktop"), item("saverNow", "Start Screen Saver Now"),
+    item("ambient", ambientOpen ? "Close Ambient Mode  (Esc)" : "Ambient Mode"), item("desktop", desktopOn ? "Stop Lyrics on Desktop" : "Lyrics on Desktop"), item("saverNow", "Start Screen Saver Now"),
     { label: "Screen Saver After", children: [0, 1, 3, 5, 10].map((n) => item("saver:" + n, n === 0 ? "Never" : n === 1 ? "1 minute" : `${n} minutes`, { checked: settings.saverMinutes === n })) },
     { label: "Lyric Style", children: STYLES.map((s) => item("style:" + s, STYLE_TITLES[s], { checked: settings.lyricStyle === s })) },
     { label: "Lyric Background", children: BACKDROPS.map(([v, t]) => item("backdrop:" + v, t, { checked: settings.backdrop === v })) },
@@ -190,7 +190,7 @@ async function onMenu(id: string) {
     case "playpause": invoke("media_control", { action: "toggle" }); break; case "next": invoke("media_control", { action: "next" }); break; case "previous": invoke("media_control", { action: "previous" }); break;
     case "capture": invoke("open_window", { kind: "capture" }); break;
     case "lastnote": invoke("open_window", { kind: "sticky", note: settings.lastNote || undefined }); break;
-    case "pocket": invoke("open_window", { kind: "pocket" }); break; case "ambient": showAmbient(); break; case "desktop": toggleDesktop(); break; case "saverNow": startSaver(); break;
+    case "pocket": invoke("open_window", { kind: "pocket" }); break; case "ambient": ambientOpen ? closeAmbient() : showAmbient(); break; case "desktop": toggleDesktop(); break; case "saverNow": startSaver(); break;
     case "light": set("edgeLight", !settings.edgeLight); break;
     case "sing": set("singAlong", !settings.singAlong); say(settings.singAlong ? "Ready to sing" : "Done singing", 4); break;
     case "pause": paused = !paused; setPet(resting()); say(paused ? "Zzz…" : "I’m awake!"); break;
@@ -216,7 +216,7 @@ export async function startController() {
   listen("saved", () => celebrate("Saved!")); listen("pet-celebrate", () => celebrate("Yum!")); listen("celebrate", () => celebrate("Well done!"));
   listen<{ running: boolean }>("focus", (f) => { focusRunning = f.running; if (petState !== "happy") setPet(resting()); });
   listen("start-saver", () => startSaver()); listen("toggle-desktop", toggleDesktop); listen("sit-on-dock", () => invoke("pet_sit")); listen("test-notification", testNotification);
-  listen("ambient-closed", onAmbientClosed); listen("ambient-close-for-dialog", closeAmbient); listen("ambient-reopen", () => showAmbient());
+  listen("ambient-closed", () => { onAmbientClosed(); pushMenu(); }); listen("ambient-close-for-dialog", closeAmbient); listen("ambient-reopen", () => showAmbient());
   listen("session-locked", () => { if (saverSince) closeAmbient(); });
   listen<string>("hotkey", (name) => { if (name === "capture") invoke("open_window", { kind: "capture" }); else if (name === "note") invoke("open_window", { kind: "sticky", note: settings.lastNote || undefined }); });
   listen<string>("tray", onMenu); listen("popup-menu", async () => { await pushMenu(); invoke("menu_popup"); });
